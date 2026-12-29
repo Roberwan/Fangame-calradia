@@ -11,7 +11,7 @@ jobs:
       - name: Fijar build-tools 34.0.0 y compilar APK
         run: |
           python3 -c "import re, buildozer.targets.android as a; p=a.__file__; t=open(p).read(); t=re.sub(r'build-tools;\{[^}]+\}', 'build-tools;34.0.0', t); open(p,'w').write(t)"
-          buildozer -v android debug
+          for i in 1 2 3 4 5; do buildozer -v android debug && break || sleep 5; done
       - name: Subir APK generado
         uses: actions/upload-artifact@v4
         with:
