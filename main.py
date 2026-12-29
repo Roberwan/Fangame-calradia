@@ -6,7 +6,8 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.textinput import TextInput
-from kivy.uix.spinner import Spinner
+from kivy.uix.spinner import Spinner, SpinnerOption
+from kivy.graphics import Color, Rectangle, Line
 from kivy.core.window import Window
 from kivy.animation import Animation
 from kivy.clock import Clock
@@ -16,7 +17,7 @@ Window.clearcolor = (0.07, 0.055, 0.04, 1)
 from datos_calradia import CREACION_PADRE, CREACION_INFANCIA, CREACION_JUVENTUD, CREACION_MOTIVO, FACCIONES, PRECIOS_BASE, COMPANEROS_DB
 from motor_warband import MundoWarband, ENEMIGOS_BASE
 from notificaciones import programar_notificacion_diaria_19h
-from escenas_kivy import EscudoPortada, EscenaJuego
+from escenas_kivy import EscudoPortada, EscenaJuego, HojaPorton
 
 try:
     from expansion_politica import LORES_POR_CIUDAD, DAMAS_POR_CIUDAD, PRETENDIENTES, generar_mision_lord
@@ -40,6 +41,47 @@ PAGINAS_MANUAL = [
     ("ASEDIO Y CONQUISTA DE FORTALEZA", "ASEDIO", "7. ASEDIOS, VASALLAJE Y TU PROPIO REINO\nConquista Calradia entera a tu manera:\n• VASALLAJE O REBELIÓN: Jura lealtad a un Rey para recibir feudos, o apoya a un Pretendiente en las tabernas para iniciar una guerra civil."),
     ("~ ¡BUENA SUERTE EN CALRADIA! ~", "MANUAL_FINAL", "8. PALABRAS DEL CREADOR\nGracias por jugar a mi proyecto.\n\nEstá creado por una sola persona. No quiero que me invites a un café; simplemente disfrútalo.")
 ]
+class CajaPergamino(Label):
+    def __init__(self, bg=(0.11, 0.085, 0.06, 1), borde=(0.79, 0.63, 0.31, 0.72), **kwargs):
+        super().__init__(**kwargs)
+        with self.canvas.before:
+            Color(*bg)
+            self._r = Rectangle(pos=self.pos, size=self.size)
+            Color(*borde)
+            self._l = Line(rectangle=(self.x + 1, self.y + 1, max(1, self.width - 2), max(1, self.height - 2)), width=1.15)
+        self.bind(pos=self._upd, size=self._upd)
+
+    def _upd(self, *a):
+        self._r.pos, self._r.size = self.pos, self.size
+        self._l.rectangle = (self.x + 1, self.y + 1, max(1, self.width - 2), max(1, self.height - 2))
+
+class BotonMedieval(Button):
+    def __init__(self, bg=(0.17, 0.13, 0.09, 1), borde=(0.79, 0.63, 0.31, 0.58), **kwargs):
+        kwargs.setdefault("background_normal", "")
+        kwargs.setdefault("background_color", (0, 0, 0, 0))
+        kwargs.setdefault("color", (0.95, 0.90, 0.67, 1))
+        kwargs.setdefault("bold", True)
+        super().__init__(**kwargs)
+        with self.canvas.before:
+            Color(*bg)
+            self._r = Rectangle(pos=self.pos, size=self.size)
+            Color(*borde)
+            self._l = Line(rectangle=(self.x + 1, self.y + 1, max(1, self.width - 2), max(1, self.height - 2)), width=1.1)
+        self.bind(pos=self._upd, size=self._upd)
+
+    def _upd(self, *a):
+        self._r.pos, self._r.size = self.pos, self.size
+        self._l.rectangle = (self.x + 1, self.y + 1, max(1, self.width - 2), max(1, self.height - 2))
+
+class OpcionSpinner(SpinnerOption):
+    def __init__(self, **kwargs):
+        kwargs.setdefault("background_normal", "")
+        kwargs.setdefault("background_color", (0.14, 0.10, 0.07, 1))
+        kwargs.setdefault("color", (0.95, 0.90, 0.67, 1))
+        kwargs.setdefault("font_size", "13sp")
+        kwargs.setdefault("height", "44dp")
+        super().__init__(**kwargs)
+
 class WarbandApp(App):
     def build(self):
         self.title = "Calradia"
@@ -56,19 +98,18 @@ class WarbandApp(App):
         self.mostrar_inicio()
         return self.raiz
 
-    def lbl(self, texto, color=(0.91, 0.86, 0.77, 1), sp=14, bold=False, halign="left"):
-        l = Label(text=texto, color=color, font_size=f"{sp}sp", bold=bold, halign=halign, valign="middle", size_hint_y=None)
-        l.bind(width=lambda inst, w: setattr(inst, "text_size", (w - 20, None)))
-        l.bind(texture_size=lambda inst, ts: setattr(inst, "height", ts[1] + 14))
+    def lbl(self, texto, color=(0.91, 0.86, 0.77, 1), sp=14, bold=False, halign="left", caja=False):
+        cls = CajaPergamino if caja else Label
+        l = cls(text=texto, color=color, font_size=f"{sp}sp", bold=bold, halign=halign, valign="middle", size_hint_y=None)
+        l.bind(width=lambda inst, w: setattr(inst, "text_size", (w - 22, None)))
+        l.bind(texture_size=lambda inst, ts: setattr(inst, "height", ts[1] + 18))
         return l
 
     def btn(self, texto, bg, cmd, alto=46):
-        b = Button(text=f">  {texto}", background_normal="", background_color=bg, color=(0.95, 0.90, 0.67, 1),
-                   font_size="13sp", bold=True, halign="left", valign="middle", size_hint_y=None, height=f"{alto}dp")
-        b.bind(width=lambda inst, w: setattr(inst, "text_size", (w - 22, None)))
+        b = BotonMedieval(text=f">  {texto}", bg=bg, font_size="13sp", halign="left", valign="middle", size_hint_y=None, height=f"{alto}dp")
+        b.bind(width=lambda inst, w: setattr(inst, "text_size", (w - 24, None)))
         b.bind(on_release=lambda *a: cmd())
         return b
-
     def mostrar_inicio(self):
         self.raiz.clear_widgets()
         cont = FloatLayout()
@@ -78,7 +119,7 @@ class WarbandApp(App):
         box.add_widget(self.lbl("WARBAND: CALRADIA", (0.91, 0.86, 0.77, 1), 17, True, "center"))
         lbl_estado = self.lbl("Cargando mapa de Calradia...", (0.75, 0.70, 0.62, 1), 13, False, "center")
         box.add_widget(lbl_estado)
-        zona_botones = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None, height="112dp")
+        zona_botones = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None, height="114dp")
         box.add_widget(zona_botones)
         box.add_widget(self.lbl("Creado por Roberwan", (0.91, 0.86, 0.77, 1), 15, True, "center"))
         box.add_widget(self.lbl("Obra creada por un aficionado sin ánimo de lucro.\nEsta es una adaptación de rol en texto inspirada en el universo original, por lo que sus mecánicas y eventos pueden diferir de la entrega oficial.", (0.58, 0.53, 0.46, 1), 10, False, "center"))
@@ -87,26 +128,27 @@ class WarbandApp(App):
 
         def listo(*a):
             lbl_estado.text = "¡Calradia está lista!"
-            b1 = Button(text="ADELANTE", background_normal="", background_color=(0.14, 0.25, 0.14, 1), color=(0.95, 0.90, 0.67, 1), font_size="15sp", bold=True)
+            b1 = BotonMedieval(text="ADELANTE", bg=(0.14, 0.25, 0.14, 1), font_size="15sp")
             b1.bind(on_release=lambda *x: self.animar_puertas(cont))
-            b2 = Button(text="CÓMO JUGAR", background_normal="", background_color=(0.10, 0.20, 0.32, 1), color=(0.95, 0.90, 0.67, 1), font_size="15sp", bold=True)
+            b2 = BotonMedieval(text="CÓMO JUGAR", bg=(0.10, 0.20, 0.32, 1), font_size="15sp")
             b2.bind(on_release=lambda *x: self.abrir_manual(0))
             zona_botones.add_widget(b1); zona_botones.add_widget(b2)
         Clock.schedule_once(listo, 0.7)
 
     def animar_puertas(self, cont):
-        izq = Button(text="", background_normal="", background_color=(0.12, 0.08, 0.05, 1), size_hint=(0.5, 1), pos_hint={"x": -0.5, "y": 0})
-        der = Button(text="", background_normal="", background_color=(0.12, 0.08, 0.05, 1), size_hint=(0.5, 1), pos_hint={"x": 1.0, "y": 0})
+        izq = HojaPorton(lado="IZQ", size_hint=(0.5, 1), pos_hint={"x": -0.5, "y": 0})
+        der = HojaPorton(lado="DER", size_hint=(0.5, 1), pos_hint={"x": 1.0, "y": 0})
         cont.add_widget(izq); cont.add_widget(der)
-        Animation(pos_hint={"x": 0, "y": 0}, duration=0.35).start(izq)
-        c_der = Animation(pos_hint={"x": 0.5, "y": 0}, duration=0.35)
+        Animation(pos_hint={"x": 0, "y": 0}, duration=0.45, t="out_quad").start(izq)
+        c_der = Animation(pos_hint={"x": 0.5, "y": 0}, duration=0.45, t="out_quad")
         def abrir(*a):
-            Animation(pos_hint={"x": -0.52, "y": 0}, duration=0.5).start(izq)
-            a_der = Animation(pos_hint={"x": 1.02, "y": 0}, duration=0.5)
+            Animation(pos_hint={"x": -0.52, "y": 0}, duration=0.75, t="in_out_quad").start(izq)
+            a_der = Animation(pos_hint={"x": 1.02, "y": 0}, duration=0.75, t="in_out_quad")
             a_der.bind(on_complete=lambda *x: self.entrar_juego())
             a_der.start(der)
-        c_der.bind(on_complete=abrir)
+        c_der.bind(on_complete=lambda *a: Clock.schedule_once(abrir, 0.25))
         c_der.start(der)
+
     def abrir_manual(self, pag):
         self.pagina_manual = max(0, min(len(PAGINAS_MANUAL) - 1, pag))
         self.raiz.clear_widgets()
@@ -121,54 +163,85 @@ class WarbandApp(App):
         sc = ScrollView()
         c = BoxLayout(orientation="vertical", padding=14, spacing=8, size_hint_y=None)
         c.bind(minimum_height=c.setter("height"))
-        c.add_widget(self.lbl(cuerpo, (0.91, 0.86, 0.77, 1), 14))
+        c.add_widget(self.lbl(cuerpo, (0.91, 0.86, 0.77, 1), 14, caja=True))
         sc.add_widget(c)
         self.raiz.add_widget(sc)
 
-        barra = BoxLayout(size_hint_y=None, height="48dp", spacing=4, padding=(6, 4))
-        b_atr = Button(text="ATRÁS", background_normal="", background_color=(0.18, 0.16, 0.14, 1), color=(0.91, 0.86, 0.77, 1), bold=True)
+        barra = BoxLayout(size_hint_y=None, height="48dp", spacing=6, padding=(6, 4))
+        b_atr = BotonMedieval(text="ATRÁS", bg=(0.18, 0.16, 0.14, 1))
         b_atr.bind(on_release=lambda *a: self.abrir_manual(self.pagina_manual - 1))
         es_ultima = (self.pagina_manual == len(PAGINAS_MANUAL) - 1)
-        b_sig = Button(text="CONTINUAR" if es_ultima else "SIGUIENTE", background_normal="", background_color=(0.14, 0.25, 0.14, 1) if es_ultima else (0.10, 0.20, 0.32, 1), color=(0.95, 0.90, 0.67, 1), bold=True)
+        b_sig = BotonMedieval(text="CONTINUAR" if es_ultima else "SIGUIENTE", bg=(0.14, 0.25, 0.14, 1) if es_ultima else (0.10, 0.20, 0.32, 1))
         b_sig.bind(on_release=lambda *a: self.mostrar_inicio() if es_ultima else self.abrir_manual(self.pagina_manual + 1))
-        b_sal = Button(text="SALIR", background_normal="", background_color=(0.36, 0.10, 0.10, 1), color=(0.95, 0.90, 0.67, 1), bold=True)
+        b_sal = BotonMedieval(text="SALIR", bg=(0.36, 0.10, 0.10, 1))
         b_sal.bind(on_release=lambda *a: self.mostrar_inicio())
         barra.add_widget(b_atr); barra.add_widget(b_sig); barra.add_widget(b_sal)
         self.raiz.add_widget(barra)
-
     def entrar_juego(self):
         programar_notificacion_diaria_19h()
-        if not self.juego.cargar() or not self.juego.datos.get("creado"):
-            self.mostrar_creacion()
+        if self.juego.cargar() and self.juego.datos.get("creado"):
+            self.mostrar_selector_partida()
         else:
-            self.escena_actual = "ALDEA" if self.juego.datos.get("en_aldea") else "CIUDAD"
-            self.mensaje = f"Partida cargada en {self.juego.lugar_actual()['ciudad']}."
+            self.mostrar_creacion()
+
+    def mostrar_selector_partida(self):
+        self.raiz.clear_widgets()
+        d = self.juego.datos
+        ciu = self.juego.lugar_actual()["ciudad"]
+        box = BoxLayout(orientation="vertical", padding=22, spacing=12)
+        box.add_widget(EscudoPortada(size_hint_y=0.32))
+        box.add_widget(self.lbl("PUERTAS DE CALRADIA", (0.79, 0.63, 0.31, 1), 22, True, "center"))
+        box.add_widget(self.lbl(f"Partida guardada encontrada:\n{d.get('nombre', 'Héroe')} | Día {d.get('dia', 1)} | {ciu} | {d.get('denares', 0)} denares", (0.91, 0.86, 0.77, 1), 14, False, "center", caja=True))
+        def continuar():
+            self.escena_actual = "ALDEA" if d.get("en_aldea") else "CIUDAD"
+            self.mensaje = f"Partida cargada en {ciu}."
             self.dibujar()
+        def nueva():
+            self.juego = MundoWarband()
+            self.juego.archivo_guardado = os.path.join(self.user_data_dir, "partida_calradia.json")
+            self.mostrar_creacion()
+        box.add_widget(self.btn("CONTINUAR ÚLTIMA PARTIDA", (0.14, 0.25, 0.14, 1), continuar, 54))
+        box.add_widget(self.btn("COMENZAR NUEVA AVENTURA", (0.28, 0.14, 0.10, 1), nueva, 54))
+        self.raiz.add_widget(box)
 
     def mostrar_creacion(self):
         self.raiz.clear_widgets()
         sc = ScrollView()
-        c = BoxLayout(orientation="vertical", padding=14, spacing=10, size_hint_y=None)
+        c = BoxLayout(orientation="vertical", padding=16, spacing=6, size_hint_y=None)
         c.bind(minimum_height=c.setter("height"))
-        c.add_widget(self.lbl("CREACIÓN DE PERSONAJE (WARBAND)\nDefine tu pasado antes de llegar a Calradia:", (0.79, 0.63, 0.31, 1), 16, True))
-        ent = TextInput(text="Roberwan", multiline=False, size_hint_y=None, height="44dp")
+        c.add_widget(self.lbl("CREACIÓN DE PERSONAJE", (0.79, 0.63, 0.31, 1), 19, True, "center"))
+        c.add_widget(self.lbl("Forja tu historia antes de pisar las tierras de Calradia", (0.75, 0.70, 0.62, 1), 12, False, "center"))
+        c.add_widget(self.lbl("Nombre de tu personaje:", (0.79, 0.63, 0.31, 1), 13, True))
+        ent = TextInput(text="Roberwan", multiline=False, write_tab=False, input_type="text",
+                        background_normal="", background_color=(0.15, 0.11, 0.08, 1),
+                        foreground_color=(0.95, 0.90, 0.67, 1), cursor_color=(0.79, 0.63, 0.31, 1),
+                        font_size="15sp", padding=(12, 10), size_hint_y=None, height="44dp")
         c.add_widget(ent)
-        sp1 = Spinner(text=list(CREACION_PADRE.keys())[0], values=list(CREACION_PADRE.keys()), size_hint_y=None, height="46dp")
-        sp2 = Spinner(text=list(CREACION_INFANCIA.keys())[0], values=list(CREACION_INFANCIA.keys()), size_hint_y=None, height="46dp")
-        sp3 = Spinner(text=list(CREACION_JUVENTUD.keys())[0], values=list(CREACION_JUVENTUD.keys()), size_hint_y=None, height="46dp")
-        sp4 = Spinner(text=list(CREACION_MOTIVO.keys())[0], values=list(CREACION_MOTIVO.keys()), size_hint_y=None, height="46dp")
-        for s in (sp1, sp2, sp3, sp4): c.add_widget(s)
+        preguntas = [
+            ("1. Tu padre fue:", CREACION_PADRE),
+            ("2. Tu infancia transcurrió como:", CREACION_INFANCIA),
+            ("3. De joven trabajaste como:", CREACION_JUVENTUD),
+            ("4. Tu motivo para venir a Calradia:", CREACION_MOTIVO)
+        ]
+        spinners = []
+        for tit, dic in preguntas:
+            c.add_widget(self.lbl(tit, (0.79, 0.63, 0.31, 1), 13, True))
+            sp = Spinner(text=list(dic.keys())[0], values=list(dic.keys()), option_cls=OpcionSpinner,
+                         background_normal="", background_color=(0.17, 0.13, 0.09, 1),
+                         color=(0.95, 0.90, 0.67, 1), font_size="13sp", size_hint_y=None, height="46dp")
+            c.add_widget(sp); spinners.append(sp)
         def ok():
-            self.juego.aplicar_creacion(ent.text, sp1.text, sp2.text, sp3.text, sp4.text)
+            self.juego.aplicar_creacion(ent.text, spinners[0].text, spinners[1].text, spinners[2].text, spinners[3].text)
             self.dibujar()
-        c.add_widget(self.btn("COMENZAR AVENTURA", (0.14, 0.25, 0.14, 1), ok, 54))
+        c.add_widget(self.btn("COMENZAR AVENTURA EN CALRADIA", (0.14, 0.25, 0.14, 1), ok, 52))
         sc.add_widget(c)
         self.raiz.add_widget(sc)
+
     def dibujar(self):
         self.raiz.clear_widgets()
         d, lug = self.juego.datos, self.juego.lugar_actual()
         sitio = lug["aldea"] if d.get("en_aldea") else lug["ciudad"]
-        top = self.lbl(f"DÍA {d['dia']} | {sitio} | {d['denares']} DEN\nTropas:{self.juego.total_tropas()}/{self.juego.limite_tropas()} Comida:{d['comida']} Moral:{d['moral']}% Fama:{d['renombre']}", (0.79, 0.63, 0.31, 1), 12, True)
+        top = self.lbl(f"DÍA {d['dia']} | {sitio} | {d['denares']} DEN\nTropas:{self.juego.total_tropas()}/{self.juego.limite_tropas()} Comida:{d['comida']} Moral:{d['moral']}% Fama:{d['renombre']}", (0.79, 0.63, 0.31, 1), 12, True, caja=True)
         self.raiz.add_widget(top)
 
         if d.get("batalla"):
@@ -182,19 +255,19 @@ class WarbandApp(App):
         else:
             t_esc, tit_esc = "CIUDAD", f"CIUDAD DE {lug['ciudad'].upper()}"
 
-        self.raiz.add_widget(self.lbl(tit_esc, (0.79, 0.63, 0.31, 1), 14, True))
-        esc = EscenaJuego(size_hint_y=None, height="115dp")
+        self.raiz.add_widget(self.lbl(tit_esc, (0.79, 0.63, 0.31, 1), 14, True, "center"))
+        esc = EscenaJuego(size_hint_y=None, height="118dp")
         esc.actualizar(t_esc, tit_esc)
         self.raiz.add_widget(esc)
 
         sc = ScrollView()
         c = BoxLayout(orientation="vertical", padding=10, spacing=5, size_hint_y=None)
         c.bind(minimum_height=c.setter("height"))
-        c.add_widget(self.lbl(self.mensaje, sp=13))
+        c.add_widget(self.lbl(self.mensaje, sp=13, caja=True))
 
         if d.get("batalla"):
             b = d["batalla"]; ene = b["enemigo"]; t = d["tropas"]
-            c.add_widget(self.lbl(f"¡BATALLA vs {ene['nombre']}!\nTerreno: {b['terreno']['nombre']}\nEnemigos: Inf:{ene['inf']} Arq:{ene['arq']} Cab:{ene['cab']}\nTus Tropas: Rec:{t['reclutas']} Inf:{t['infanteria']} Arq:{t['arqueros']} Cab:{t['caballeria']}", (0.92, 0.38, 0.38, 1), 13, True))
+            c.add_widget(self.lbl(f"¡BATALLA vs {ene['nombre']}!\nTerreno: {b['terreno']['nombre']}\nEnemigos: Inf:{ene['inf']} Arq:{ene['arq']} Cab:{ene['cab']}\nTus Tropas: Rec:{t['reclutas']} Inf:{t['infanteria']} Arq:{t['arqueros']} Cab:{t['caballeria']}", (0.92, 0.38, 0.38, 1), 13, True, caja=True))
             for o_txt, o_cl in [("ORDEN: MURO DE ESCUDOS", "MURO_ESCUDOS"), ("ORDEN: DESCARGA DE ARQUEROS", "DESCARGA_ARQUEROS"), ("ORDEN: CARGA DE CABALLERÍA", "CARGA_CABALLERIA"), ("ORDEN: FLANQUEO DEL COMANDANTE", "FLANQUEO_COMANDANTE")]:
                 c.add_widget(self.btn(o_txt, (0.36, 0.10, 0.10, 1) if "MURO" in o_txt or "FLANQUEO" in o_txt else (0.14, 0.25, 0.14, 1), lambda k=o_cl: self.orden_batalla(k), 45))
         elif self.pestana == "MUNDO":
@@ -258,7 +331,7 @@ class WarbandApp(App):
                 c.add_widget(self.btn(f"ASEDIAR {lug['ciudad'].upper()} (Guarnición: {lug['guarnicion']})", (0.36, 0.10, 0.10, 1), self.asediar, 45))
         elif self.pestana == "EJERCITO":
             t = d["tropas"]
-            c.add_widget(self.lbl(f"TROPA ({self.juego.total_tropas()}/{self.juego.limite_tropas()}) | EXP: {d.get('exp_tropas', 0)}/25\nRec:{t['reclutas']} Inf:{t['infanteria']} Arq:{t['arqueros']} Cab:{t['caballeria']}\nPrisioneros: {d.get('prisioneros', 0)}", sp=13))
+            c.add_widget(self.lbl(f"TROPA ({self.juego.total_tropas()}/{self.juego.limite_tropas()}) | EXP: {d.get('exp_tropas', 0)}/25\nRec:{t['reclutas']} Inf:{t['infanteria']} Arq:{t['arqueros']} Cab:{t['caballeria']}\nPrisioneros: {d.get('prisioneros', 0)}", sp=13, caja=True))
             c.add_widget(self.btn("ASCENDER RECLUTA (25 den + 25 EXP)", (0.14, 0.25, 0.14, 1), self.ascender, 45))
             c.add_widget(self.lbl(f"COMPAÑEROS EN TU COMPAÑÍA ({len(d['companeros'])}/16) - Toca para hablar:", (0.79, 0.63, 0.31, 1), 13, True))
             for comp in d["companeros"]:
@@ -266,7 +339,7 @@ class WarbandApp(App):
                 c.add_widget(self.btn(f"HABLAR CON {comp.upper()} (Equipo Nv.{nv})", (0.17, 0.13, 0.09, 1), lambda x=comp: self.interaccion_companero(x), 45))
         elif self.pestana == "HEROE":
             st = d["stats"]; pts = d.get("puntos_stat", 0); hon = d.get("honor", 0)
-            c.add_widget(self.lbl(f"{d['nombre'].upper()}\nRango: {d.get('rango_politico', 'Aventurero Libre')}\nNobleza: {'Noble' if d.get('es_noble') else 'Plebeyo'}\nRenombre: {d.get('renombre', 0)}\nHonor: {hon}\n\nATRIBUTOS (Puntos libres: {pts}):\n• Fuerza: {st['fuerza']}\n• Agilidad: {st['agilidad']}\n• Inteligencia: {st['inteligencia']}\n• Carisma: {st['carisma']}\n\nHABILIDADES:\n• Liderazgo: {self.juego.skill_efectiva('liderazgo')}\n• Táctica: {self.juego.skill_efectiva('tactica')}\n• Cirugía: {self.juego.skill_efectiva('cirugia')}\n• Ingeniería: {self.juego.skill_efectiva('ingenieria')}\n• Saqueo: {self.juego.skill_efectiva('saqueo')}\n• Comercio: {self.juego.skill_efectiva('comercio')}\n• Persuasión: {self.juego.skill_efectiva('persuasion')}\n• Rastreo: {self.juego.skill_efectiva('rastreo')}\n• Orientación: {self.juego.skill_efectiva('orientacion')}", sp=13))
+            c.add_widget(self.lbl(f"{d['nombre'].upper()}\nRango: {d.get('rango_politico', 'Aventurero Libre')}\nNobleza: {'Noble' if d.get('es_noble') else 'Plebeyo'}\nRenombre: {d.get('renombre', 0)}\nHonor: {hon}\n\nATRIBUTOS (Puntos libres: {pts}):\n• Fuerza: {st['fuerza']}\n• Agilidad: {st['agilidad']}\n• Inteligencia: {st['inteligencia']}\n• Carisma: {st['carisma']}\n\nHABILIDADES:\n• Liderazgo: {self.juego.skill_efectiva('liderazgo')}\n• Táctica: {self.juego.skill_efectiva('tactica')}\n• Cirugía: {self.juego.skill_efectiva('cirugia')}\n• Ingeniería: {self.juego.skill_efectiva('ingenieria')}\n• Saqueo: {self.juego.skill_efectiva('saqueo')}\n• Comercio: {self.juego.skill_efectiva('comercio')}\n• Persuasión: {self.juego.skill_efectiva('persuasion')}\n• Rastreo: {self.juego.skill_efectiva('rastreo')}\n• Orientación: {self.juego.skill_efectiva('orientacion')}", sp=13, caja=True))
             if pts > 0:
                 for atr in ("fuerza", "agilidad", "inteligencia", "carisma"):
                     c.add_widget(self.btn(f"+1 {atr.upper()}", (0.14, 0.25, 0.14, 1), lambda a=atr: self.subir_atr(a), 44))
@@ -276,14 +349,14 @@ class WarbandApp(App):
             feudos = [ciu["ciudad"] for ciu in d["mundo"] if ciu.get("dueno_jugador")]
             saq = d.get("aldeas_saqueadas", [])
             rutas = "\n".join([f"• {ciu['ciudad']} ({ciu['faccion']}) -> Aldea de {ciu['aldea']}" for ciu in d["mundo"]])
-            c.add_widget(self.lbl(f"RELACIONES CON LOS 6 REINOS:\n• Reino de Swadia: +0 (Neutral)\n• Reino de los Nords: +0 (Neutral)\n• Reino de Vaegir: +0 (Neutral)\n• Reino de Rhodok: +0 (Neutral)\n• Kanato Khergit: +0 (Neutral)\n• Sultanato Sarraní: +0 (Neutral)\n\nTUS FEUDOS:\n{', '.join(feudos) if feudos else 'Ninguno'}\n\nALDEAS SAQUEADAS:\n{', '.join(saq) if saq else 'Ninguna'}\n\nCALRADIA:\n{rutas}", sp=13))
+            c.add_widget(self.lbl(f"RELACIONES CON LOS 6 REINOS:\n• Reino de Swadia: +0 (Neutral)\n• Reino de los Nords: +0 (Neutral)\n• Reino de Vaegir: +0 (Neutral)\n• Reino de Rhodok: +0 (Neutral)\n• Kanato Khergit: +0 (Neutral)\n• Sultanato Sarraní: +0 (Neutral)\n\nTUS FEUDOS:\n{', '.join(feudos) if feudos else 'Ninguno'}\n\nALDEAS SAQUEADAS:\n{', '.join(saq) if saq else 'Ninguna'}\n\nCALRADIA:\n{rutas}", sp=13, caja=True))
 
         sc.add_widget(c)
         self.raiz.add_widget(sc)
 
-        nav = BoxLayout(size_hint_y=None, height="46dp", spacing=2)
+        nav = BoxLayout(size_hint_y=None, height="46dp", spacing=3, padding=(2, 2))
         for et, cl in [("MUNDO","MUNDO"), ("EJÉRCITO","EJERCITO"), ("HÉROE","HEROE"), ("NOTAS","NOTAS"), ("GUARDAR","GUARDAR")]:
-            b = Button(text=et, background_normal="", background_color=(0.14, 0.25, 0.14, 1) if self.pestana==cl else (0.15, 0.11, 0.08, 1), color=(0.95, 0.90, 0.67, 1), font_size="11sp", bold=True)
+            b = BotonMedieval(text=et, bg=(0.14, 0.25, 0.14, 1) if self.pestana==cl else (0.15, 0.11, 0.08, 1), font_size="11sp")
             b.bind(on_release=lambda inst, k=cl: self.nav_click(k))
             nav.add_widget(b)
         self.raiz.add_widget(nav)
