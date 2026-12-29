@@ -5,12 +5,12 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: Instalar dependencias y preparar Buildozer
+      - name: Instalar dependencias y fijar build-tools 34.0.0
         run: |
           sudo apt-get update
           sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev automake
           pip3 install --upgrade pip setuptools wheel buildozer cython==0.29.36 virtualenv
-          find ~/.local/lib -name "android.py" -exec sed -i 's/38.0.0rc2/34.0.0/g' {} +
+          python3 -c "import re, buildozer.targets.android as a; p=a.__file__; t=open(p).read(); t=re.sub(r'build-tools;\{[^}]+\}', 'build-tools;34.0.0', t); open(p,'w').write(t)"
       - name: Compilar APK con Buildozer
         env:
           BUILDOZER_WARN_ON_ROOT: 0
@@ -22,4 +22,3 @@ jobs:
         with:
           name: Calradia-APK
           path: bin/*.apk
-
