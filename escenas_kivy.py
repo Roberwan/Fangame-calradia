@@ -21,6 +21,32 @@ class EscudoPortada(Widget):
             Color(0.96, 0.94, 0.88, 1)
             Line(points=[cx - 30, cy + 30, cx - 16, cy - 18, cx, cy + 10, cx + 16, cy - 18, cx + 30, cy + 30], width=4.6)
 
+class HojaPorton(Widget):
+    def __init__(self, lado="IZQ", **kwargs):
+        super().__init__(**kwargs)
+        self.lado = lado
+        self.bind(pos=self.redibujar, size=self.redibujar)
+
+    def redibujar(self, *args):
+        self.canvas.clear()
+        x, y, w, h = self.x, self.y, self.width, self.height
+        with self.canvas:
+            Color(0.20, 0.12, 0.06, 1)
+            Rectangle(pos=(x, y), size=(w, h))
+            Color(0.12, 0.07, 0.03, 1)
+            for i in range(1, 5):
+                lx = x + w * (i / 5.0)
+                Line(points=[lx, y, lx, y + h], width=1.6)
+            for by in (0.18, 0.50, 0.82):
+                Color(0.15, 0.16, 0.18, 1)
+                Rectangle(pos=(x, y + h * by - 8), size=(w, 16))
+                Color(0.79, 0.63, 0.31, 1)
+                for rx in (0.15, 0.45, 0.75):
+                    Ellipse(pos=(x + w * rx, y + h * by - 3), size=(6, 6))
+            Color(0.79, 0.63, 0.31, 1)
+            Line(rectangle=(x + 1, y + 1, w - 2, h - 2), width=2.0)
+            ax = x + w - 26 if self.lado == "IZQ" else x + 10
+            Line(circle=(ax + 8, y + h * 0.50, 11), width=2.4)
 class EscenaJuego(Widget):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -73,7 +99,6 @@ class EscenaJuego(Widget):
             else:
                 Color(0.07, 0.16, 0.32, 1)
             Rectangle(pos=(x, y), size=(w, h))
-
             if self.tipo == "CIUDAD":
                 Color(0.95, 0.85, 0.25, 1)
                 Ellipse(pos=(x + w*0.80, y + h*0.72), size=(18, 18))
@@ -97,7 +122,6 @@ class EscenaJuego(Widget):
                 Triangle(points=[x + w*0.41, y + h*0.74, x + w*0.59, y + h*0.74, x + w*0.50, y + h*0.90])
                 Color(0.12, 0.08, 0.05, 1)
                 Rectangle(pos=(x + w*0.47, y + h*0.24), size=(w*0.06, h*0.16))
-                # Guardias en la puerta
                 self._persona(x + w*0.43, y + h*0.16, (0.72, 0.18, 0.18, 1), lanza=True)
                 self._persona(x + w*0.57, y + h*0.16, (0.72, 0.18, 0.18, 1), lanza=True)
             elif self.tipo == "ALDEA":
@@ -123,14 +147,12 @@ class EscenaJuego(Widget):
                     Ellipse(pos=(x + w*col_x + 2, y + h*0.62), size=(10, 14))
                 Color(0.79, 0.63, 0.31, 1)
                 Rectangle(pos=(x + w*0.45, y + h*0.30), size=(w*0.10, h*0.34))
-                # Rey en el trono y dos guardias reales
                 self._persona(x + w*0.50, y + h*0.32, (0.72, 0.14, 0.14, 1), (0.92, 0.76, 0.22, 1))
                 self._persona(x + w*0.38, y + h*0.26, (0.25, 0.35, 0.55, 1), lanza=True)
                 self._persona(x + w*0.62, y + h*0.26, (0.25, 0.35, 0.55, 1), lanza=True)
             elif self.tipo == "TABERNA":
                 Color(0.26, 0.14, 0.07, 1)
                 Rectangle(pos=(x, y), size=(w, h*0.34))
-                # Tabernero detrás de la barra
                 self._persona(x + w*0.50, y + h*0.46, (0.65, 0.55, 0.42, 1), (0.85, 0.68, 0.52, 1))
                 Color(0.46, 0.26, 0.12, 1)
                 Rectangle(pos=(x + w*0.15, y + h*0.44), size=(w*0.70, 12))
@@ -162,7 +184,6 @@ class EscenaJuego(Widget):
                 Rectangle(pos=(x + w*0.10, y + h*0.32), size=(w*0.80, h*0.34))
                 Color(0.26, 0.42, 0.65, 1)
                 Rectangle(pos=(x + w*0.46, y + h*0.32), size=(w*0.08, h*0.50))
-                # Fuego en las almenas y atacantes
                 for fx in (0.24, 0.72):
                     Color(0.95, 0.45, 0.12, 0.9)
                     Ellipse(pos=(x + w*fx, y + h*0.64), size=(16, 22))
@@ -171,4 +192,3 @@ class EscenaJuego(Widget):
 
             Color(0.79, 0.63, 0.31, 1)
             Line(rectangle=(x + 1, y + 1, w - 2, h - 2), width=1.2)
-
