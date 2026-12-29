@@ -18,6 +18,8 @@ class WarbandApp(App):
     def build(self):
         self.title = "Calradia"
         self.juego = MundoWarband()
+        os.makedirs(self.user_data_dir, exist_ok=True)
+        self.juego.archivo_guardado = os.path.join(self.user_data_dir, "partida_calradia.json")
         self.pestana = "MUNDO"
         self.mensaje = "Bienvenido a Calradia. Elige tu destino."
         self.raiz = BoxLayout(orientation="vertical")
@@ -53,7 +55,6 @@ class WarbandApp(App):
         else:
             self.mensaje = f"Partida cargada en {self.juego.lugar_actual()['ciudad']}."
             self.dibujar()
-
     def mostrar_creacion(self):
         self.raiz.clear_widgets()
         sc = ScrollView()
@@ -118,7 +119,6 @@ class WarbandApp(App):
             b.bind(on_release=lambda inst, k=cl: self.nav_click(k))
             nav.add_widget(b)
         self.raiz.add_widget(nav)
-
     def nav_click(self, k):
         if k == "GUARDAR": self.juego.guardar(); self.mensaje = "Partida guardada."
         else: self.pestana = k
