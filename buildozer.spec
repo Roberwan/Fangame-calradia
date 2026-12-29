@@ -5,7 +5,7 @@ package.domain = com.roberwan
 source.dir = .
 source.include_exts = py,png,jpg,json,ttf
 version = 1.0
-requirements = python3,kivy
+requirements = python3,kivy,pyjnius==1.6.1
 orientation = portrait
 fullscreen = 1
 icon.filename = %(source.dir)s/icon.png
