@@ -19,7 +19,7 @@ jobs:
           set -e
           git config --global --add safe.directory '*'
           find /home /usr -path "*buildozer/targets/android.py" -exec sed -i 's/build-tools;{[^}]*}/build-tools;34.0.0/g' {} + 2>/dev/null || true
-          buildozer -v android debug > build.log 2>&1 || (tail -n 60 build.log && exit 1)
+          buildozer -v android debug > build.log 2>&1 || (tail -n 120 build.log && exit 1)
           ls -la bin/*.apk
       - name: Guardar cache
         if: steps.cache-b.outputs.cache-hit != 'true'
