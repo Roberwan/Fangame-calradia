@@ -5,22 +5,19 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: Configurar SDK de Android oficial
-        uses: android-actions/setup-android@v3
-      - name: Instalar build-tools 34.0.0 y dependencias
+      - name: Instalar dependencias de Buildozer
         run: |
-          yes | sdkmanager "platforms;android-33" "build-tools;34.0.0" "ndk;25.2.9519653"
           sudo apt-get update
-          sudo apt-get install -y git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev automake
-          pip3 install --upgrade pip setuptools wheel buildozer cython==0.29.36 virtualenv
+          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev automake
+          pip3 install --upgrade pip setuptools wheel cython==0.29.36 virtualenv
+          pip3 install git+https://github.com
       - name: Compilar APK con Buildozer
         env:
           BUILDOZER_WARN_ON_ROOT: 0
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
         run: |
           export PATH=$PATH:~/.local/bin
           mkdir -p ~/.buildozer/android/platform
-          ln -s $ANDROID_HOME ~/.buildozer/android/platform/android-sdk
+          ln -s /usr/local/lib/android/sdk ~/.buildozer/android/platform/android-sdk
           buildozer -v android debug
       - name: Subir APK generado
         uses: actions/upload-artifact@v4
