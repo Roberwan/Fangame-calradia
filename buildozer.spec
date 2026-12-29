@@ -14,8 +14,10 @@ presplash.color = #090c10
 android.permissions = INTERNET,VIBRATE,SCHEDULE_EXACT_ALARM,RECEIVE_BOOT_COMPLETED,POST_NOTIFICATIONS
 android.api = 33
 android.minapi = 21
+android.build_tools = 34.0.0
+android.accept_sdk_license = True
 android.archs = arm64-v8a
 
 [buildozer]
 log_level = 2
-warn_on_root = 1
+warn_on_root = 0
