@@ -5,7 +5,7 @@ package.domain = com.roberwan
 source.dir = .
 source.include_exts = py,png,jpg,json,ttf
 version = 1.0
-requirements = python3,kivy,pyjnius==1.6.1
+requirements = python3,kivy,pyjnius
 orientation = portrait
 fullscreen = 1
 icon.filename = %(source.dir)s/icon.png
@@ -17,7 +17,6 @@ android.minapi = 21
 android.build_tools = 34.0.0
 android.accept_sdk_license = True
 android.archs = arm64-v8a
-p4a.branch = develop
 
 [buildozer]
 log_level = 2
