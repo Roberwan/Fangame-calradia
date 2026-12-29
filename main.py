@@ -9,16 +9,26 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.spinner import Spinner
 from kivy.core.window import Window
 from kivy.animation import Animation
-from kivy.clock import Clock
 
 Window.clearcolor = (0.07, 0.055, 0.04, 1)
 
-from datos_calradia import CREACION_PADRE, CREACION_INFANCIA, CREACION_JUVENTUD, CREACION_MOTIVO, FACCIONES, PRECIOS_BASE, COMPANEROS_DB, EMPRESAS_TIPOS
+from datos_calradia import CREACION_PADRE, CREACION_INFANCIA, CREACION_JUVENTUD, CREACION_MOTIVO, FACCIONES, PRECIOS_BASE, COMPANEROS_DB
 from motor_warband import MundoWarband, ENEMIGOS_BASE
-from expansion_politica import LORES_POR_CIUDAD, DAMAS_POR_CIUDAD, PRETENDIENTES, generar_mision_lord
-from companeros_interaccion import HISTORIAS_COMPANEROS, NIVELES_EQUIPO
 from notificaciones import programar_notificacion_diaria_19h
 from escenas_kivy import EscudoPortada, EscenaJuego
+
+EMPRESAS_TIPOS = {"Molino de grano": 150, "Herrería de armas": 220, "Cervecería": 180, "Telar de seda": 260, "Curtiduría": 190}
+try:
+    from expansion_politica import LORES_POR_CIUDAD, DAMAS_POR_CIUDAD, generar_mision_lord
+except Exception:
+    LORES_POR_CIUDAD, DAMAS_POR_CIUDAD = {}, {}
+    def generar_mision_lord(ciudad, lord): return {"desc": f"Patrullar rutas cerca de {ciudad}", "recompensa": 250, "completada": False}
+
+try:
+    from companeros_interaccion import HISTORIAS_COMPANEROS, NIVELES_EQUIPO
+except Exception:
+    HISTORIAS_COMPANEROS = {}
+    NIVELES_EQUIPO = ["Equipo Básico", "Equipo Reforzado", "Armadura de Placas", "Equipo Maestro"]
 
 MANUAL_TEXTO = """GUÍA DEL COMANDANTE DE CALRADIA
 
