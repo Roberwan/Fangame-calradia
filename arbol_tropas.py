@@ -1,4 +1,11 @@
 ARBOL_TROPAS = {
+    "Aldeano (Swadia)": {"reino": "Reino de Swadia", "cat": "reclutas", "costo": 10, "exp": 10, "opciones": ["Recluta Swadiano"]},
+    "Aldeano (Nords)": {"reino": "Reino de los Nords", "cat": "reclutas", "costo": 10, "exp": 10, "opciones": ["Recluta Nord"]},
+    "Aldeano (Vaegir)": {"reino": "Reino de Vaegir", "cat": "reclutas", "costo": 10, "exp": 10, "opciones": ["Recluta Vaegir"]},
+    "Aldeano (Rhodok)": {"reino": "Reino de Rhodok", "cat": "reclutas", "costo": 10, "exp": 10, "opciones": ["Tribal Rhodok"]},
+    "Aldeano (Khergit)": {"reino": "Kanato Khergit", "cat": "reclutas", "costo": 10, "exp": 10, "opciones": ["Tribal Khergit"]},
+    "Aldeano (Sarraní)": {"reino": "Sultanato Sarraní", "cat": "reclutas", "costo": 10, "exp": 10, "opciones": ["Recluta Sarraní"]},
+
     "Recluta Swadiano": {"reino": "Reino de Swadia", "cat": "reclutas", "costo": 20, "exp": 20, "opciones": ["Miliciano Swadiano", "Escudero Swadiano"]},
     "Miliciano Swadiano": {"reino": "Reino de Swadia", "cat": "infanteria", "costo": 45, "exp": 40, "opciones": ["Sargento Swadiano", "Ballestero Swadiano"]},
     "Escudero Swadiano": {"reino": "Reino de Swadia", "cat": "caballeria", "costo": 70, "exp": 55, "opciones": ["Caballero Swadiano"]},
@@ -18,12 +25,12 @@ ARBOL_TROPAS = {
     "Guardia Vaegir": {"reino": "Reino de Vaegir", "cat": "infanteria", "costo": 0, "exp": 0, "opciones": []},
     "Tirador Vaegir": {"reino": "Reino de Vaegir", "cat": "arqueros", "costo": 0, "exp": 0, "opciones": []},
     "Caballero Vaegir": {"reino": "Reino de Vaegir", "cat": "caballeria", "costo": 0, "exp": 0, "opciones": []},
-
     "Tribal Rhodok": {"reino": "Reino de Rhodok", "cat": "reclutas", "costo": 20, "exp": 20, "opciones": ["Lancero Rhodok", "Ballestero Rhodok"]},
     "Lancero Rhodok": {"reino": "Reino de Rhodok", "cat": "infanteria", "costo": 50, "exp": 45, "opciones": ["Sargento Rhodok"]},
     "Ballestero Rhodok": {"reino": "Reino de Rhodok", "cat": "arqueros", "costo": 55, "exp": 45, "opciones": ["Francotirador Rhodok"]},
     "Sargento Rhodok": {"reino": "Reino de Rhodok", "cat": "infanteria", "costo": 0, "exp": 0, "opciones": []},
     "Francotirador Rhodok": {"reino": "Reino de Rhodok", "cat": "arqueros", "costo": 0, "exp": 0, "opciones": []},
+
     "Tribal Khergit": {"reino": "Kanato Khergit", "cat": "reclutas", "costo": 25, "exp": 20, "opciones": ["Escaramuzador Khergit", "Jinete Khergit"]},
     "Escaramuzador Khergit": {"reino": "Kanato Khergit", "cat": "caballeria", "costo": 55, "exp": 45, "opciones": ["Arquero a Caballo Khergit"]},
     "Jinete Khergit": {"reino": "Kanato Khergit", "cat": "caballeria", "costo": 65, "exp": 50, "opciones": ["Lancero Khergit"]},
@@ -47,12 +54,12 @@ ARBOL_TROPAS = {
 }
 
 RECLUTA_POR_REINO = {
-    "Reino de Swadia": "Recluta Swadiano",
-    "Reino de los Nords": "Recluta Nord",
-    "Reino de Vaegir": "Recluta Vaegir",
-    "Reino de Rhodok": "Tribal Rhodok",
-    "Kanato Khergit": "Tribal Khergit",
-    "Sultanato Sarraní": "Recluta Sarraní",
+    "Reino de Swadia": "Aldeano (Swadia)",
+    "Reino de los Nords": "Aldeano (Nords)",
+    "Reino de Vaegir": "Aldeano (Vaegir)",
+    "Reino de Rhodok": "Aldeano (Rhodok)",
+    "Kanato Khergit": "Aldeano (Khergit)",
+    "Sultanato Sarraní": "Aldeano (Sarraní)",
 }
 EQUIPO_CATALOGO = {
     "Espada Corta": {"slot": "arma", "bono": 2, "precio": 90},
