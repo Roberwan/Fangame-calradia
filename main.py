@@ -521,8 +521,11 @@ class WarbandApp(App):
                 if "Mayo" not in d["companeros"] and (semilla % 2 == 0):
                     c.add_widget(self.btn("COMPAÑERO: MAYO (Coloso a Dos Manos | Gratis)", (0.17, 0.13, 0.09, 1), lambda: self.contratar_comp(COMPANERO_MAYO), 44))
                 pool_merc = [("Espadachín Mercenario", 3, 95), ("Ballestero Mercenario", 3, 105), ("Caballería Mercenaria", 2, 140), ("Lancero Rhodok", 3, 90), ("Arquero Sarraní", 3, 95), ("Escudero Swadiano", 2, 150), ("Guerrero Nord", 3, 100), ("Arquero Vaegir", 3, 100), ("Jinete Khergit", 2, 135)]
+                contratados_hoy = d.setdefault("merc_contratados", [])
                 for nom_m, cant_m, costo_m in (pool_merc[semilla % len(pool_merc)], pool_merc[(semilla + 4) % len(pool_merc)]):
-                    c.add_widget(self.btn(f"CONTRATAR {cant_m} {nom_m.upper()} ({costo_m} den)", (0.14, 0.25, 0.14, 1), lambda nm=nom_m, cm=cant_m, pr=costo_m: self.contratar_mercenarios(nm, cm, pr), 44))
+                    clave_m = f"{lug['ciudad']}_{d['dia']}_{nom_m}"
+                    if clave_m not in contratados_hoy:
+                        c.add_widget(self.btn(f"CONTRATAR {cant_m} {nom_m.upper()} ({costo_m} den)", (0.14, 0.25, 0.14, 1), lambda nm=nom_m, cm=cant_m, pr=costo_m: self.contratar_mercenarios(nm, cm, pr), 44))
                 disponibles = [cp for cp in COMPANEROS_DB if cp["nombre"] not in d["companeros"]]
                 if disponibles and (semilla % 4 != 0):
                     presentes = []
@@ -572,8 +575,16 @@ class WarbandApp(App):
                 c.add_widget(self.btn("SALIR DEL ARMERO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
             elif d.get("en_aldea"):
                 rec_r = RECLUTA_POR_REINO.get(lug["faccion"], "Aldeano (Swadia)")
-                c.add_widget(self.lbl(f"{lug['aldea'].upper()} ({lug['faccion']})\nVoluntarios locales: {rec_r}", (0.79, 0.63, 0.31, 1), 13, True))
-                c.add_widget(self.btn(f"RECLUTAR {rec_r.upper()} (10 den/u)", (0.14, 0.25, 0.14, 1), self.reclutar_1, 45))
+                clave_ald = f"{lug['aldea']}_{d['dia']}"
+                disp_dic = d.setdefault("aldeanos_aldea", {})
+                if clave_ald not in disp_dic:
+                    disp_dic[clave_ald] = random.randint(2, 6)
+                disp_a = disp_dic[clave_ald]
+                c.add_widget(self.lbl(f"{lug['aldea'].upper()} ({lug['faccion']})\nVoluntarios disponibles hoy: {disp_a} ({rec_r})", (0.79, 0.63, 0.31, 1), 13, True))
+                if disp_a > 0:
+                    c.add_widget(self.btn(f"RECLUTAR 1 {rec_r.upper()} ({disp_a} disp. | 10 den)", (0.14, 0.25, 0.14, 1), self.reclutar_1, 45))
+                else:
+                    c.add_widget(self.lbl("No quedan más voluntarios en esta aldea hoy. Vuelve mañana o duerme en la posada.", (0.75, 0.70, 0.62, 1), 12))
                 c.add_widget(self.btn("SAQUEAR Y QUEMAR ALDEA", (0.36, 0.10, 0.10, 1), self.saquear_aldea, 45))
                 c.add_widget(self.btn(f"VOLVER A {lug['ciudad'].upper()}", (0.17, 0.13, 0.09, 1), self.alternar_aldea, 45))
             else:
@@ -585,6 +596,7 @@ class WarbandApp(App):
                 c.add_widget(self.btn("ARENA Y TORNEOS REALES (Apostar y Competir)", (0.28, 0.18, 0.08, 1), lambda: self.ir_subvista("TORNEO"), 45))
                 c.add_widget(self.btn("GREMIO DE ARTESANOS (Empresas Productivas)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("GREMIO"), 45))
                 c.add_widget(self.btn(f"IR A {lug['aldea'].upper()} (Reclutar / Saquear)", (0.14, 0.25, 0.14, 1), self.alternar_aldea, 45))
+                c.add_widget(self.btn("POSADA: PASAR LA NOCHE EN LA CIUDAD (25 den | Renovar todo)", (0.15, 0.22, 0.32, 1), self.dormir_posada, 45))
                 c.add_widget(self.btn("ENTRAR A LA TABERNA (Mercenarios / Héroes / Viajero)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("TABERNA"), 45))
                 c.add_widget(self.btn("ARMERO Y TRATANTE DE CABALLOS (Comprar / Vender Botín)", (0.22, 0.16, 0.10, 1), lambda: self.ir_subvista("ARMERO"), 45))
                 c.add_widget(self.btn(f"MERCADO DE BIENES ({lug['barato']} / {lug['caro']})", (0.28, 0.20, 0.09, 1), lambda: self.ir_subvista("MERCADO"), 45))
@@ -850,7 +862,7 @@ class WarbandApp(App):
             self.encuentro_actual = {
                 "tipo": "CAZARRECOMPENSAS", "faccion": fac,
                 "desc": "Una patrulla de Cazarrecompensas de Calradia te saluda en el cruce de caminos.",
-                "opciones": [("Reclutar 2 Cazarrecompensas a caballo (120 den)", "RECLUTAR_CAZA"), ("Pedir informes y seguir marcha", "PASAR")]
+                "opciones": [("Reclutar 2 Cazarrecompensas a caballo (120 den)", "RECLUTAR_CAZA"), ("Seguir la marcha", "PASAR")]
             }
             self.subvista = "ENCUENTRO"
         else:
@@ -904,7 +916,9 @@ class WarbandApp(App):
         d, lug = self.juego.datos, self.juego.lugar_actual()
         clave_ald = f"{lug['aldea']}_{d['dia']}"
         disp_dic = d.setdefault("aldeanos_aldea", {})
-        disp_a = disp_dic.get(clave_ald, 0)
+        if clave_ald not in disp_dic:
+            disp_dic[clave_ald] = random.randint(2, 6)
+        disp_a = disp_dic[clave_ald]
         if disp_a <= 0:
             self.mensaje = f"No quedan más voluntarios en {lug['aldea']} hoy."; self.dibujar(); return
         if d["denares"] >= 10 and self.juego.total_tropas() + 1 <= self.juego.limite_tropas():
@@ -916,8 +930,10 @@ class WarbandApp(App):
             self.recalcular_tropas_desde_roster()
             self.mensaje = f"Reclutas 1 {rec_nom} en {lug['aldea']} (quedan {disp_dic[clave_ald]})."
             self.anotar_registro(f"Reclutas 1 {rec_nom} en {lug['aldea']}.")
-        else: self.mensaje = "Sin denares suficientes o límite alcanzado."
+        else:
+            self.mensaje = "Sin denares suficientes o límite de tropas alcanzado."
         self.dibujar()
+
     def seleccionar_mejora(self, unidad):
         self.unidad_mejorar = unidad
         self.dibujar()
@@ -1073,15 +1089,21 @@ class WarbandApp(App):
         self.dibujar()
 
     def contratar_mercenarios(self, nom, cant, costo):
-        d = self.juego.datos
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        clave_m = f"{lug['ciudad']}_{d['dia']}_{nom}"
+        contratados_hoy = d.setdefault("merc_contratados", [])
+        if clave_m in contratados_hoy:
+            self.mensaje = "Ya has contratado a este grupo de mercenarios hoy."; self.dibujar(); return
         if d["denares"] >= costo and self.juego.total_tropas() + cant <= self.juego.limite_tropas():
             d["denares"] -= costo
+            contratados_hoy.append(clave_m)
             r = d.setdefault("roster", {})
             r[nom] = r.get(nom, 0) + cant
             self.recalcular_tropas_desde_roster()
             self.mensaje = f"Contratas {cant} {nom} por {costo} denares."
             self.anotar_registro(f"Contratas {cant} {nom} ({costo} den).")
-        else: self.mensaje = "Sin denares o sin espacio en el ejército."
+        else:
+            self.mensaje = "Sin denares o sin espacio en el ejército."
         self.dibujar()
 
     def contratar_comp(self, comp):
