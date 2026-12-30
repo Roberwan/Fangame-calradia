@@ -851,7 +851,8 @@ class WarbandApp(App):
                     d["renombre"] += ren_g
                     d["prisioneros"] = d.get("prisioneros", 0) + random.randint(0, 2)
                     pieza = random.choice(BOTIN_POSIBLE)
-                    d.setdefault("mochila_equipo", {})[pieza] = d["mochila_equipo"].get(pieza, 0) + 1
+                    if not isinstance(d.get("mochila_equipo"), dict): d["mochila_equipo"] = {}
+                    d["mochila_equipo"][pieza] = d["mochila_equipo"].get(pieza, 0) + 1
                     res_txt = f"Botín: +{oro_g} den, +{exp_g} EXP, +{ren_g} Fama y +1 {pieza}"
                     estado = "¡VICTORIA EN BATALLA!"
                 else:
@@ -1047,7 +1048,8 @@ class WarbandApp(App):
         d = self.juego.datos
         if d["denares"] >= precio:
             d["denares"] -= precio
-            d.setdefault("mochila_equipo", {})[item] = d["mochila_equipo"].get(item, 0) + 1
+            if not isinstance(d.get("mochila_equipo"), dict): d["mochila_equipo"] = {}
+            d["mochila_equipo"][item] = d["mochila_equipo"].get(item, 0) + 1
             self.mensaje = f"Compras {item} por {precio} denares (guardado en Mochila)."
             self.anotar_registro(f"Compras {item} en el Armero ({precio} den).")
         else:
