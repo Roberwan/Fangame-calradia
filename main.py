@@ -18,29 +18,67 @@ from datos_calradia import CREACION_PADRE, CREACION_INFANCIA, CREACION_JUVENTUD,
 from motor_warband import MundoWarband, ENEMIGOS_BASE
 from notificaciones import programar_notificacion_diaria_19h
 from escenas_kivy import EscudoPortada, EscenaJuego, HojaPorton
+from arbol_tropas import ARBOL_TROPAS, RECLUTA_POR_REINO, EQUIPO_CATALOGO, BOTIN_POSIBLE, COMPANERO_MAYO, FICHAS_COMPANEROS
+RUTA_GUARDADO = "partida_calradia.json"
+
+def ruta_archivo_guardado():
+    try:
+        app = App.get_running_app()
+        base = app.user_data_dir if app and getattr(app, "user_data_dir", None) else os.path.dirname(os.path.abspath(__file__))
+        os.makedirs(base, exist_ok=True)
+        return os.path.join(base, RUTA_GUARDADO)
+    except Exception:
+        return RUTA_GUARDADO
+
+def cargar_partida_disco():
+    for ruta in (ruta_archivo_guardado(), RUTA_GUARDADO):
+        if ruta and os.path.exists(ruta):
+            try:
+                with open(ruta, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+    return None
+def guardar_partida_disco(datos):
+    exito = False
+    for ruta in (ruta_archivo_guardado(), RUTA_GUARDADO):
+        if ruta:
+            try:
+                with open(ruta, "w", encoding="utf-8") as f:
+                    json.dump(datos, f, ensure_ascii=False, indent=2)
+                exito = True
+            except Exception:
+                pass
+    return exito
 
 try:
     from expansion_politica import LORES_POR_CIUDAD, DAMAS_POR_CIUDAD, PRETENDIENTES, generar_mision_lord
 except Exception:
     LORES_POR_CIUDAD, DAMAS_POR_CIUDAD, PRETENDIENTES = {}, {}, {}
-    def generar_mision_lord(ciudad, lord): return {"desc": f"Patrullar caminos cerca de {ciudad}", "recompensa": 300, "completada": False}
+    def generar_mision_lord(ciudad, lord):
+        return {"desc": f"Patrullar caminos cerca de {ciudad}", "recompensa": 300, "completada": False}
 
 try:
     from companeros_interaccion import HISTORIAS_COMPANEROS, NIVELES_EQUIPO
 except Exception:
     HISTORIAS_COMPANEROS = {}
     NIVELES_EQUIPO = ["Equipo Básico", "Equipo Reforzado", "Armadura de Placas", "Equipo Maestro"]
+
 PAGINAS_MANUAL = [
-    ("1. VIAJES Y LOGÍSTICA EN CALRADIA", "CIUDAD", "Calradia está dividida en 6 Reinos rivales y 22 Ciudades, cada una con su propia aldea asociada.\n\n• VIAJAR: Pulsa 'VIAJAR' en cualquier ciudad para elegir primero el Reino y luego la Ciudad exacta.\n• LOGÍSTICA: Cada día de marcha consume comida y entrena por la noche a tus reclutas.\n• SALARIOS: Cada 7 días pagarás el sueldo semanal y cobrarás los beneficios de tus empresas."),
-    ("2. MERCADO Y RUTAS COMERCIALES", "MERCADO_ESC", "• En cada ciudad hay un producto barato y otro caro.\n• Compra mercancías donde abundan y véndelas en reinos lejanos para multiplicar tus denares."),
-    ("3. EMPRESAS PRODUCTIVAS Y GREMIO", "GREMIO", "• Entra en el Gremio de cualquier ciudad y paga 1.500 denares para abrir una Tintorería, Herrería o Cervecería.\n• Cada empresa te generará +180 denares limpios cada 7 días automáticamente."),
-    ("4. ARENA Y TORNEOS REALES", "TORNEO", "• Entra en la Arena de una ciudad para disputar el Torneo Real apostando por ti mismo.\n• Ganar el torneo te otorga mucho oro, +25 de Fama y te permite dedicar la victoria a una Dama en el Castillo."),
-    ("5. TABERNA Y RECLUTAMIENTO VETERANO", "TABERNA", "• TABERNERO: Invita a rondas de cerveza (+Moral) o pregunta por rumores comerciales.\n• MERCENARIOS: Contrata escuadras veteranas listas para el combate.\n• VISITANTES: Habla con los 16 Compañeros rotativos, el Mercader de Libros (+1 permanente), el Viajero, el Trovador y el Intermediario de Rescates."),
-    ("6. SALA DEL TRONO Y DIPLOMACIA", "CASTILLO", "• Pide misiones a los Lores para mejorar tu relación con los 6 Reinos.\n• Los Reinos declaran guerras y firman tratados de paz de forma dinámica; revisa tus relaciones reales en NOTAS."),
-    ("7. CORTEJO, BODA REAL Y BANQUETES", "BODA", "• Visita a las Damas en el Castillo y recítales los poemas aprendidos del Trovador.\n• Al alcanzar 25+ de afecto podrás celebrar una Boda Real (+15 Derecho a Gobernar) y organizar banquetes."),
-    ("8. ALDEAS, VOLUNTARIOS Y SAQUEOS", "ALDEA", "• Recluta voluntarios básicos a 10 denares por unidad en cualquier aldea.\n• También puedes saquear aldeas enemigas para conseguir botín rápido a cambio de perder Honor."),
-    ("9. ASEDIOS Y CONQUISTA DE CIUDADES", "ASEDIO", "• Reúne al menos 25 soldados y asedia cualquier ciudad de Calradia.\n• Usa las 4 órdenes tácticas en combate para tomar sus murallas."),
-    ("10. TU PROPIO REINO INDEPENDIENTE", "REINO_PROPIO", "• Si conquistas una ciudad siendo Aventurero Libre, puedes fundar tu propio Reino independiente.\n• Envía emisarios para ganar Derecho a Gobernar y reclama el trono de toda Calradia."),
+    ("1. VIAJES Y LOGÍSTICA EN CALRADIA", "CIUDAD", "Calradia está dividida en 6 Reinos y 22 Ciudades, cada una con su propia aldea.\n\n• VIAJAR: Pulsa 'VIAJAR' en cualquier ciudad para elegir Reino y Ciudad.\n• MARCHAS: Cada día consume comida, entrena tus reclutas por la noche y puede generar encuentros en el camino."),
+    ("2. ENCUENTROS EN LOS CAMINOS", "ENCUENTRO_MAPA", "• BANDIDOS Y GUARIDAS: Patrulla o viaja para limpiar bandidos regionales y descubrir sus guaridas secretas.\n• CARAVANAS Y CAZARRECOMPENSAS: Escolta o asalta caravanas comerciales y recluta cazarrecompensas.\n• LORES VASALLOS: Saluda a los señores que viajan por el mapa o desafía sus huestes."),
+    ("3. MERCADO DINÁMICO DE BIENES", "MERCADO_ESC", "• Los precios de las mercancías varían según la ciudad y fluctúan cada día.\n• Compra barato donde abunda un producto y véndelo caro en reinos lejanos."),
+    ("4. ARMERO, EQUIPO Y BOTÍN", "ARMERO", "• Visita al Armero y Tratante de Caballos de cada ciudad para comprar armas, escudos, armaduras y monturas.\n• Saquea equipo de los enemigos derrotados y véndelo aquí o equípalo en HÉROE -> EQUIPO."),
+    ("5. EMPRESAS PRODUCTIVAS Y GREMIO", "GREMIO", "• Abre talleres (Tintorería, Herrería o Cervecería) por 1.500 denares para recibir +180 denares cada semana.\n• Puedes revisar y gestionar tus talleres desde el Gremio o la pestaña NOTAS."),
+    ("6. ARENA Y TORNEOS REALES", "TORNEO", "• Apuesta por ti mismo en la Arena de cada ciudad y supera las 3 rondas del Torneo Real.\n• Ganar otorga oro, +25 Fama y te permite dedicar la victoria a una Dama."),
+    ("7. TABERNA Y RECLUTAMIENTO", "TABERNA", "• Invita a rondas (+Moral), pregunta rumores, vende prisioneros al rescatador y contrata mercenarios.\n• Recluta a los 16 compañeros de Calradia y a Mayo, tu leal hermano de armas."),
+    ("8. EJÉRCITO Y ÁRBOL DE TROPAS", "BATALLA", "• En EJÉRCITO verás tus tropas agrupadas por Reino y tipo (x2, x5, x20...).\n• Pulsa MEJORAR junto a cualquier unidad para elegir su rama real de ascenso (infantería, arqueros o caballería).\n• También puedes reclutar prisioneros o enviar compañeros a difundir tu Derecho a Gobernar."),
+    ("9. SALA DEL TRONO Y DIPLOMACIA", "CASTILLO", "• Pide misiones a los Lores para mejorar tu relación con los 6 Reinos.\n• Si eres vasallo, únete a la Campaña del Mariscal cuando convoque al ejército real."),
+    ("10. MAZMORRA Y RESCATE DE LORES", "MAZMORRA", "• Entra en la Mazmorra del Castillo para liberar a señores prisioneros (+25 relación con su Reino y +Honor)."),
+    ("11. CORTEJO, BODA REAL Y BANQUETES", "BODA", "• Visita a las Damas en el Castillo, recítales poemas del Trovador o dedícales torneos.\n• Al llegar a 25+ de afecto celebra una Boda Real (+15 Derecho a Gobernar) y organiza banquetes."),
+    ("12. ALDEAS, VOLUNTARIOS Y SAQUEOS", "ALDEA", "• Recluta voluntarios propios de cada Reino por 10 denares en su aldea.\n• Saquear aldeas enemigas da botín rápido a cambio de perder Honor."),
+    ("13. ASEDIOS FIELES A WARBAND", "ASEDIO", "• Reúne al menos 25 soldados y elige entre construir Escaleras de Asedio, Torre de Asedio (mejorada por Ingeniería) o Rendir por Hambre."),
+    ("14. FEUDOS, IMPUESTOS Y REINO PROPIO", "REINO_PROPIO", "• Tus ciudades conquistadas generan impuestos semanales (+350 denares/semana) y permiten dejar guarnición.\n• Funda tu propio Reino independiente y reclama toda Calradia."),
     ("~ ¡BUENA SUERTE EN CALRADIA! ~", "MANUAL_FINAL", "Gracias por jugar a mi proyecto.\n\nEstá creado por una sola persona. No quiero que me invites a un café; simplemente disfrútalo.")
 ]
 class CajaPergamino(Label):
@@ -74,7 +112,6 @@ class BotonMedieval(Button):
     def _upd(self, *a):
         self._r.pos, self._r.size = self.pos, self.size
         self._l.rectangle = (self.x + 1, self.y + 1, max(1, self.width - 2), max(1, self.height - 2))
-
 class OpcionSpinner(SpinnerOption):
     def __init__(self, **kwargs):
         kwargs.setdefault("background_normal", "")
@@ -98,6 +135,8 @@ class WarbandApp(App):
         self.torneo_ronda = 0
         self.torneo_apuesta = 0
         self.batalla_info = None
+        self.unidad_mejorar = None
+        self.encuentro_actual = None
         self.mensaje = "Bienvenido a Calradia."
         self.raiz = BoxLayout(orientation="vertical")
         self.mostrar_inicio()
@@ -111,8 +150,47 @@ class WarbandApp(App):
         if len(reg) > 25:
             del reg[:-25]
 
+    def sincronizar_roster(self):
+        d = self.juego.datos
+        roster = d.setdefault("roster", {})
+        t = d["tropas"]
+        tot_r = sum(roster.values())
+        tot_t = sum(t.values())
+        if tot_r == 0 and tot_t > 0:
+            reino_act = self.juego.lugar_actual()["faccion"]
+            rec_nom = RECLUTA_POR_REINO.get(reino_act, "Recluta Swadiano")
+            if t.get("reclutas", 0) > 0: roster[rec_nom] = t["reclutas"]
+            if t.get("infanteria", 0) > 0: roster["Miliciano Swadiano"] = t["infanteria"]
+            if t.get("arqueros", 0) > 0: roster["Ballestero Rhodok"] = t["arqueros"]
+            if t.get("caballeria", 0) > 0: roster["Jinete Khergit"] = t["caballeria"]
+        elif tot_r != tot_t:
+            dif = tot_r - tot_t
+            if dif > 0:
+                for k in list(roster.keys()):
+                    if dif <= 0: break
+                    quitar = min(roster[k], dif)
+                    roster[k] -= quitar
+                    dif -= quitar
+                    if roster[k] <= 0: del roster[k]
+            elif dif < 0:
+                rec_nom = RECLUTA_POR_REINO.get(self.juego.lugar_actual()["faccion"], "Recluta Swadiano")
+                roster[rec_nom] = roster.get(rec_nom, 0) + abs(dif)
+        nuevos = {"reclutas": 0, "infanteria": 0, "arqueros": 0, "caballeria": 0}
+        for u, cant in list(roster.items()):
+            if cant <= 0:
+                del roster[u]; continue
+            cat = ARBOL_TROPAS.get(u, {}).get("cat", "infanteria")
+            nuevos[cat] = nuevos.get(cat, 0) + cant
+        d["tropas"] = nuevos
+        return roster
+
+    def bono_equipo_heroe(self):
+        eq = self.juego.datos.get("equipo_heroe", {})
+        return sum(EQUIPO_CATALOGO.get(item, {}).get("bono", 0) for item in eq.values())
+
     def guardar_partida_real(self):
         try:
+            self.sincronizar_roster()
             os.makedirs(self.user_data_dir, exist_ok=True)
             with open(self.ruta_guardado, "w", encoding="utf-8") as f:
                 json.dump(self.juego.datos, f, ensure_ascii=False, indent=2)
@@ -128,6 +206,7 @@ class WarbandApp(App):
                 datos_leidos = json.load(f)
             if isinstance(datos_leidos, dict) and datos_leidos.get("creado"):
                 self.juego.datos.update(datos_leidos)
+                self.sincronizar_roster()
                 return True
             return False
         except Exception:
@@ -145,7 +224,6 @@ class WarbandApp(App):
         b.bind(width=lambda inst, w: setattr(inst, "text_size", (w - 24, None)))
         b.bind(on_release=lambda *a: cmd())
         return b
-
     def mostrar_inicio(self):
         self.raiz.clear_widgets()
         cont = FloatLayout()
@@ -184,8 +262,6 @@ class WarbandApp(App):
             a_der.start(der)
         c_der.bind(on_complete=lambda *a: Clock.schedule_once(abrir, 0.25))
         c_der.start(der)
-
-
     def abrir_manual(self, pag):
         self.pagina_manual = max(0, min(len(PAGINAS_MANUAL) - 1, pag))
         self.raiz.clear_widgets()
@@ -276,6 +352,7 @@ class WarbandApp(App):
         def ok():
             self.juego.aplicar_creacion(ent.text, spinners[0].text, spinners[1].text, spinners[2].text, spinners[3].text)
             self.juego.datos["creado"] = True
+            self.sincronizar_roster()
             self.anotar_registro(f"Comienzas tu aventura como {ent.text.strip() or 'Héroe'} en {self.juego.lugar_actual()['ciudad']}.")
             self.guardar_partida_real()
             self.dibujar()
@@ -284,27 +361,29 @@ class WarbandApp(App):
         self.raiz.add_widget(sc)
     def dibujar(self):
         self.raiz.clear_widgets()
+        self.sincronizar_roster()
         d, lug = self.juego.datos, self.juego.lugar_actual()
         sitio = lug["aldea"] if d.get("en_aldea") else lug["ciudad"]
         top = self.lbl(f"DÍA {d['dia']} | {sitio} | {d['denares']} DEN\nTropas:{self.juego.total_tropas()}/{self.juego.limite_tropas()} Comida:{d['comida']} Moral:{d['moral']}% Fama:{d['renombre']}", (0.79, 0.63, 0.31, 1), 12, True, caja=True)
         self.raiz.add_widget(top)
 
+        mapa_esc = {
+            "CASTILLO": ("CASTILLO", f"SALA DEL TRONO - {lug['ciudad'].upper()}"),
+            "MAZMORRA": ("MAZMORRA", f"MAZMORRAS DE {lug['ciudad'].upper()}"),
+            "BODA": ("BODA", f"BODA REAL EN {lug['ciudad'].upper()}"),
+            "TABERNA": ("TABERNA", f"TABERNA DE {lug['ciudad'].upper()}"),
+            "MERCADO": ("MERCADO_ESC", f"MERCADO DE {lug['ciudad'].upper()}"),
+            "ARMERO": ("ARMERO", f"ARMERO Y ESTABLO - {lug['ciudad'].upper()}"),
+            "TORNEO": ("TORNEO", f"ARENA DE TORNEOS - {lug['ciudad'].upper()}"),
+            "GREMIO": ("GREMIO", f"GREMIO Y TALLERES - {lug['ciudad'].upper()}"),
+            "REINO_PROPIO": ("REINO_PROPIO", f"CORTE REAL DE {d.get('nombre_reino', 'TU REINO').upper()}"),
+            "ENCUENTRO": ("ENCUENTRO_MAPA", "ENCUENTRO EN LOS CAMINOS DE CALRADIA"),
+            "ASEDIO_PREP": ("ASEDIO", f"PREPARANDO ASEDIO A {lug['ciudad'].upper()}"),
+        }
         if d.get("batalla"):
             t_esc, tit_esc = ("ASEDIO" if d["batalla"].get("es_asedio") else "BATALLA"), f"BATALLA: {d['batalla']['terreno']['nombre'].upper()}"
-        elif self.subvista == "CASTILLO":
-            t_esc, tit_esc = "CASTILLO", f"SALA DEL TRONO - {lug['ciudad'].upper()}"
-        elif self.subvista == "BODA":
-            t_esc, tit_esc = "BODA", f"BODA REAL EN {lug['ciudad'].upper()}"
-        elif self.subvista == "TABERNA":
-            t_esc, tit_esc = "TABERNA", f"TABERNA DE {lug['ciudad'].upper()}"
-        elif self.subvista == "MERCADO":
-            t_esc, tit_esc = "MERCADO_ESC", f"MERCADO DE {lug['ciudad'].upper()}"
-        elif self.subvista == "TORNEO":
-            t_esc, tit_esc = "TORNEO", f"ARENA DE TORNEOS - {lug['ciudad'].upper()}"
-        elif self.subvista == "GREMIO":
-            t_esc, tit_esc = "GREMIO", f"GREMIO Y TALLERES - {lug['ciudad'].upper()}"
-        elif self.subvista == "REINO_PROPIO":
-            t_esc, tit_esc = "REINO_PROPIO", f"CORTE REAL DE {d.get('nombre_reino', 'TU REINO').upper()}"
+        elif self.subvista in mapa_esc:
+            t_esc, tit_esc = mapa_esc[self.subvista]
         elif d.get("en_aldea"):
             t_esc, tit_esc = "ALDEA", f"{lug['aldea'].upper()}"
         else:
@@ -319,14 +398,25 @@ class WarbandApp(App):
         c = BoxLayout(orientation="vertical", padding=10, spacing=5, size_hint_y=None)
         c.bind(minimum_height=c.setter("height"))
         c.add_widget(self.lbl(self.mensaje, sp=13, caja=True))
-
         if d.get("batalla"):
             b = d["batalla"]; ene = b["enemigo"]; t = d["tropas"]
             c.add_widget(self.lbl(f"¡BATALLA vs {ene['nombre']}!\nTerreno: {b['terreno']['nombre']}\nEnemigos: Inf:{ene['inf']} Arq:{ene['arq']} Cab:{ene['cab']}\nTus Tropas: Rec:{t['reclutas']} Inf:{t['infanteria']} Arq:{t['arqueros']} Cab:{t['caballeria']}", (0.92, 0.38, 0.38, 1), 13, True, caja=True))
             for o_txt, o_cl in [("ORDEN: MURO DE ESCUDOS", "MURO_ESCUDOS"), ("ORDEN: DESCARGA DE ARQUEROS", "DESCARGA_ARQUEROS"), ("ORDEN: CARGA DE CABALLERÍA", "CARGA_CABALLERIA"), ("ORDEN: FLANQUEO DEL COMANDANTE", "FLANQUEO_COMANDANTE")]:
                 c.add_widget(self.btn(o_txt, (0.36, 0.10, 0.10, 1) if "MURO" in o_txt or "FLANQUEO" in o_txt else (0.14, 0.25, 0.14, 1), lambda k=o_cl: self.orden_batalla(k), 45))
         elif self.pestana == "MUNDO":
-            if self.subvista == "VIAJAR_REINO":
+            if self.subvista == "ENCUENTRO" and self.encuentro_actual:
+                enc = self.encuentro_actual
+                c.add_widget(self.lbl(enc["desc"], (0.95, 0.85, 0.45, 1), 13, True, caja=True))
+                for txt_op, act_op in enc["opciones"]:
+                    c.add_widget(self.btn(txt_op, (0.14, 0.25, 0.14, 1), lambda a=act_op: self.resolver_encuentro(a), 45))
+            elif self.subvista == "ASEDIO_PREP":
+                ing = self.juego.skill_efectiva("ingenieria")
+                c.add_widget(self.lbl(f"PREPARATIVOS DE ASEDIO A {lug['ciudad'].upper()}\nGuarnición defensora: {lug['guarnicion']} | Tu Ingeniería: {ing}", (0.92, 0.38, 0.38, 1), 13, True, caja=True))
+                c.add_widget(self.btn("CONSTRUIR ESCALERAS DE ASEDIO (Asalto rápido)", (0.36, 0.10, 0.10, 1), lambda: self.ejecutar_asedio("ESCALERAS"), 45))
+                c.add_widget(self.btn("CONSTRUIR TORRE DE ASEDIO (150 den | Reduce bajas)", (0.14, 0.25, 0.14, 1), lambda: self.ejecutar_asedio("TORRE"), 45))
+                c.add_widget(self.btn("MANTENER CERCO Y RENDIR POR HAMBRE (-15 Comida)", (0.28, 0.20, 0.09, 1), lambda: self.ejecutar_asedio("HAMBRE"), 45))
+                c.add_widget(self.btn("LEVANTAR EL ASEDIO Y RETIRARSE", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
+            elif self.subvista == "VIAJAR_REINO":
                 c.add_widget(self.lbl("MAPA DE CALRADIA - PASO 1\nElige a qué Reino quieres viajar:", (0.79, 0.63, 0.31, 1), 13, True))
                 c.add_widget(self.btn("CANCELAR Y VOLVER", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
                 reinos = list(dict.fromkeys(ciu["faccion"] for ciu in d["mundo"]))
@@ -339,12 +429,16 @@ class WarbandApp(App):
                 for idx, ciu in enumerate(d["mundo"]):
                     if ciu["faccion"] == self.reino_viaje:
                         c.add_widget(self.btn(f"Marcha a {ciu['ciudad']} ({ciu['aldea']})", (0.14, 0.25, 0.14, 1), lambda i=idx: self.viajar_a(i), 44))
+
             elif self.subvista == "CASTILLO":
                 lord = LORES_POR_CIUDAD.get(lug["ciudad"], FACCIONES.get(lug["faccion"], {}).get("rey", "El Gobernador"))
                 dama = DAMAS_POR_CIUDAD.get(lug["ciudad"], "Lady Isolla")
                 rel_d = d.setdefault("relaciones_damas", {}).get(dama, 0)
                 c.add_widget(self.lbl(f"CASTILLO DE {lug['ciudad'].upper()}\nSeñor: {lord} ({lug['faccion']})", (0.79, 0.63, 0.31, 1), 13, True))
                 c.add_widget(self.btn(f"PEDIR MISIÓN A {lord.upper()}", (0.17, 0.13, 0.09, 1), self.hablar_lord, 45))
+                if d.get("rango_politico") == f"Vasallo de {lug['faccion']}":
+                    c.add_widget(self.btn("UNIRSE A CAMPAÑA DEL MARISCAL (+Fama y Botín)", (0.36, 0.12, 0.12, 1), self.campana_mariscal, 45))
+                c.add_widget(self.btn("ENTRAR A LA MAZMORRA (Rescatar Lores Prisioneros)", (0.18, 0.20, 0.28, 1), lambda: self.ir_subvista("MAZMORRA"), 45))
                 c.add_widget(self.btn(f"VISITAR A {dama.upper()} (Afecto: {rel_d})", (0.28, 0.18, 0.08, 1), self.cortejar_dama, 45))
                 if d.get("poemas", 0) > 0:
                     c.add_widget(self.btn(f"RECITAR POEMA DE TROVADOR ({d['poemas']} disp. | +10 Afecto)", (0.22, 0.14, 0.28, 1), self.recitar_poema_dama, 45))
@@ -355,6 +449,11 @@ class WarbandApp(App):
                 elif d.get("conyuge"):
                     c.add_widget(self.btn("ORGANIZAR BANQUETE REAL (300 den | +Relación Reinos)", (0.28, 0.20, 0.09, 1), self.organizar_banquete, 45))
                 c.add_widget(self.btn("SALIR A LA CIUDAD", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 45))
+            elif self.subvista == "MAZMORRA":
+                c.add_widget(self.lbl(f"CALABOZOS DE {lug['ciudad'].upper()}\nUn noble cautivo aguarda tras los barrotes.", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                c.add_widget(self.btn("SOBORNAR AL CARCELERO Y LIBERAR LORD (200 den)", (0.14, 0.25, 0.14, 1), lambda: self.rescatar_lord_mazmorra(True), 45))
+                c.add_widget(self.btn("ASALTAR LA MAZMORRA CON TU GUARDIA (+Honor)", (0.36, 0.10, 0.10, 1), lambda: self.rescatar_lord_mazmorra(False), 45))
+                c.add_widget(self.btn("VOLVER AL CASTILLO", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("CASTILLO"), 44))
             elif self.subvista == "BODA":
                 c.add_widget(self.lbl(f"¡BODA REAL CELEBRADA!\nTu unión con {d.get('conyuge', 'tu Dama')} resuena en toda Calradia (+15 Derecho a Gobernar y +30 Fama).", (0.95, 0.85, 0.45, 1), 13, True, caja=True))
                 c.add_widget(self.btn("VOLVER AL CASTILLO", (0.14, 0.25, 0.14, 1), lambda: self.ir_subvista("CASTILLO"), 46))
@@ -374,25 +473,30 @@ class WarbandApp(App):
                 if not actual_emp:
                     for nom_e in ("Tintorería de Terciopelo", "Herrería de Armas", "Cervecería Real"):
                         c.add_widget(self.btn(f"ABRIR {nom_e.upper()} (1.500 den | +180/sem)", (0.14, 0.25, 0.14, 1), lambda ne=nom_e: self.abrir_empresa(ne), 45))
+                else:
+                    c.add_widget(self.btn(f"VENDER {actual_emp.upper()} (+750 denares)", (0.36, 0.10, 0.10, 1), self.vender_empresa, 45))
                 c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
             elif self.subvista == "REINO_PROPIO":
                 dg = d.get("derecho_gobernar", 0)
                 ministro = d.get("ministro", "Ninguno nombrado")
-                c.add_widget(self.lbl(f"CORTE REAL DE {d.get('nombre_reino', 'CALRADIA LIBRE').upper()}\nDerecho a Gobernar: {dg}/100 | Ministro: {ministro}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                c.add_widget(self.lbl(f"CORTE REAL DE {d.get('nombre_reino', 'CALRADIA LIBRE').upper()}\nDerecho a Gobernar: {dg}/100 | Ministro: {ministro}\nGuarnición en {lug['ciudad']}: {lug.get('guarnicion', 0)} soldados", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
                 if d["companeros"]:
                     c.add_widget(self.btn(f"NOMBRAR A {d['companeros'][0].upper()} COMO MINISTRO REAL", (0.17, 0.13, 0.09, 1), self.nombrar_ministro, 45))
+                if lug.get("dueno_jugador"):
+                    c.add_widget(self.btn("DEJAR +5 SOLDADOS DE GUARNICIÓN EN ESTE FEUDO", (0.14, 0.25, 0.14, 1), self.reforzar_guarnicion_feudo, 45))
                 c.add_widget(self.btn("ENVIAR EMISARIO DIPLOMÁTICO (250 den | +10 Derecho Gobernar)", (0.14, 0.25, 0.14, 1), self.enviar_emisario, 45))
                 c.add_widget(self.btn("VOLVER A LA CIUDAD", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
-
             elif self.subvista == "TABERNA":
                 semilla = sum(ord(ch) for ch in lug["ciudad"]) + d.get("dia", 1)
                 c.add_widget(self.lbl(f"TABERNA DE {lug['ciudad'].upper()}\nHumo de pipa, jarras de cerveza, bardos y mercenarios buscando contrato.", (0.79, 0.63, 0.31, 1), 13, caja=True))
                 c.add_widget(self.btn("TABERNERO: INVITAR A RONDA (+12 Moral = 25 den)", (0.14, 0.25, 0.14, 1), self.ronda_taberna, 44))
                 c.add_widget(self.btn("TABERNERO: PREGUNTAR POR RUMORES Y TRABAJOS", (0.17, 0.13, 0.09, 1), self.rumores_tabernero, 44))
                 c.add_widget(self.btn(f"INTERMEDIARIO DE RESCATES (Vender {d.get('prisioneros', 0)} prisioneros)", (0.28, 0.20, 0.09, 1), self.vender_prisioneros, 44))
-                pool_merc = [("Espadachines Mercenarios", "infanteria", 3, 95), ("Ballesteros Mercenarios", "arqueros", 3, 105), ("Caballería Mercenaria", "caballeria", 2, 140), ("Lanceros Veteranos Rhodok", "infanteria", 3, 90), ("Arqueros Veteranos Sarraníes", "arqueros", 3, 95), ("Hombres de Armas Swadianos", "caballeria", 2, 150), ("Guerreros Veteranos Nord", "infanteria", 3, 100), ("Tiradores Veteranos Vaegir", "arqueros", 3, 100), ("Jinetes Arqueros Khergit", "caballeria", 2, 135)]
-                for nom_m, tipo_m, cant_m, costo_m in (pool_merc[semilla % len(pool_merc)], pool_merc[(semilla + 4) % len(pool_merc)]):
-                    c.add_widget(self.btn(f"CONTRATAR {cant_m} {nom_m.upper()} ({costo_m} den)", (0.14, 0.25, 0.14, 1), lambda nm=nom_m, tm=tipo_m, cm=cant_m, pr=costo_m: self.contratar_mercenarios(nm, tm, cm, pr), 44))
+                if "Mayo" not in d["companeros"]:
+                    c.add_widget(self.btn("MAYO (Hermano de Armas | Gran Hacha a Dos Manos | Gratis)", (0.22, 0.14, 0.28, 1), lambda: self.contratar_comp(COMPANERO_MAYO), 45))
+                pool_merc = [("Espadachín Mercenario", 3, 95), ("Ballestero Mercenario", 3, 105), ("Caballería Mercenaria", 2, 140), ("Lancero Rhodok", 3, 90), ("Arquero Sarraní", 3, 95), ("Escudero Swadiano", 2, 150), ("Guerrero Nord", 3, 100), ("Arquero Vaegir", 3, 100), ("Jinete Khergit", 2, 135)]
+                for nom_m, cant_m, costo_m in (pool_merc[semilla % len(pool_merc)], pool_merc[(semilla + 4) % len(pool_merc)]):
+                    c.add_widget(self.btn(f"CONTRATAR {cant_m} {nom_m.upper()} ({costo_m} den)", (0.14, 0.25, 0.14, 1), lambda nm=nom_m, cm=cant_m, pr=costo_m: self.contratar_mercenarios(nm, cm, pr), 44))
                 disponibles = [cp for cp in COMPANEROS_DB if cp["nombre"] not in d["companeros"]]
                 if disponibles and (semilla % 4 != 0):
                     presentes = []
@@ -418,47 +522,94 @@ class WarbandApp(App):
                 if pret and (semilla % 3 == 0):
                     c.add_widget(self.btn(f"PRETENDIENTE: {pret.upper()} (Iniciar Rebelión)", (0.36, 0.10, 0.10, 1), lambda p=pret: self.iniciar_rebelion(p), 44))
                 c.add_widget(self.btn(f"SALIR A LA PLAZA DE {lug['ciudad'].upper()}", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
-
             elif self.subvista == "MERCADO":
-                c.add_widget(self.lbl(f"MERCADO DE {lug['ciudad'].upper()} (Barato: {lug['barato']} | Caro: {lug['caro']})", (0.79, 0.63, 0.31, 1), 13, True))
+                c.add_widget(self.lbl(f"MERCADO DE {lug['ciudad'].upper()} (Día {d['dia']})\nBarato hoy: {lug['barato']} | Caro hoy: {lug['caro']}", (0.79, 0.63, 0.31, 1), 13, True))
                 for prod, base in PRECIOS_BASE.items():
                     mult = 0.7 if prod == lug["barato"] else (1.45 if prod == lug["caro"] else 1.0)
-                    precio = int(base * mult); tiene = d["inventario"].get(prod, 0)
+                    fluc = 0.85 + (((sum(ord(ch) for ch in prod + lug["ciudad"]) + d.get("dia", 1)) % 35) / 100.0)
+                    precio = max(5, int(base * mult * fluc)); tiene = d["inventario"].get(prod, 0)
                     c.add_widget(self.btn(f"Comprar {prod} ({precio} den) [Tienes: {tiene}]", (0.14, 0.25, 0.14, 1), lambda p=prod, pr=precio: self.comprar_prod(p, pr), 42))
                     if tiene > 0:
                         c.add_widget(self.btn(f"Vender 1 de {prod} (+{precio} den)", (0.29, 0.22, 0.10, 1), lambda p=prod, pr=precio: self.vender_prod(p, pr), 42))
                 c.add_widget(self.btn("SALIR DEL MERCADO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
+            elif self.subvista == "ARMERO":
+                c.add_widget(self.lbl(f"ARMERO Y TRATANTE DE CABALLOS - {lug['ciudad'].upper()}\nCompra armas/armaduras/caballos o vende el botín saqueado.", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                for item, info in EQUIPO_CATALOGO.items():
+                    c.add_widget(self.btn(f"Comprar {item} [{info['slot'].upper()} +{info['bono']}] ({info['precio']} den)", (0.14, 0.25, 0.14, 1), lambda it=item, pr=info["precio"]: self.comprar_equipo(it, pr), 42))
+                mochila = d.setdefault("mochila_equipo", {})
+                if mochila:
+                    c.add_widget(self.lbl("BOTÍN Y EQUIPO EN TU MOCHILA (Toca para vender):", (0.79, 0.63, 0.31, 1), 13, True))
+                    for item, cant in list(mochila.items()):
+                        if cant > 0:
+                            val_v = max(15, EQUIPO_CATALOGO.get(item, {}).get("precio", 80) // 2)
+                            c.add_widget(self.btn(f"Vender {item} x{cant} (+{val_v} den)", (0.29, 0.22, 0.10, 1), lambda it=item, vv=val_v: self.vender_equipo(it, vv), 42))
+                c.add_widget(self.btn("SALIR DEL ARMERO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
             elif d.get("en_aldea"):
-                c.add_widget(self.lbl(f"{lug['aldea'].upper()} ({lug['faccion']})\nEstado: Próspera", (0.79, 0.63, 0.31, 1), 13, True))
-                c.add_widget(self.btn("RECLUTAR VOLUNTARIOS (10 den/u)", (0.14, 0.25, 0.14, 1), self.reclutar_1, 45))
+                rec_r = RECLUTA_POR_REINO.get(lug["faccion"], "Recluta Swadiano")
+                c.add_widget(self.lbl(f"{lug['aldea'].upper()} ({lug['faccion']})\nVoluntarios locales: {rec_r}", (0.79, 0.63, 0.31, 1), 13, True))
+                c.add_widget(self.btn(f"RECLUTAR {rec_r.upper()} (10 den/u)", (0.14, 0.25, 0.14, 1), self.reclutar_1, 45))
                 c.add_widget(self.btn("SAQUEAR Y QUEMAR ALDEA", (0.36, 0.10, 0.10, 1), self.saquear_aldea, 45))
                 c.add_widget(self.btn(f"VOLVER A {lug['ciudad'].upper()}", (0.17, 0.13, 0.09, 1), self.alternar_aldea, 45))
             else:
                 lord_c = LORES_POR_CIUDAD.get(lug["ciudad"], FACCIONES.get(lug["faccion"], {}).get("rey", "El Señor"))
                 c.add_widget(self.lbl(f"CIUDAD DE {lug['ciudad'].upper()} ({lug['faccion']})\nSeñor: {lord_c} | Barato: {lug['barato']} | Caro: {lug['caro']}", (0.79, 0.63, 0.31, 1), 13, True))
-                c.add_widget(self.btn("PATRULLAR ALREDEDORES", (0.36, 0.10, 0.10, 1), self.patrullar, 45))
+                c.add_widget(self.btn("PATRULLAR ALREDEDORES (Bandidos / Guaridas)", (0.36, 0.10, 0.10, 1), self.patrullar, 45))
                 c.add_widget(self.btn("VIAJAR (ELEGIR REINO / CIUDAD / ALDEA)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 45))
-                c.add_widget(self.btn("ENTRAR AL CASTILLO (Lores / Misiones / Cortejo)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("CASTILLO"), 45))
+                c.add_widget(self.btn("ENTRAR AL CASTILLO (Lores / Mazmorra / Cortejo)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("CASTILLO"), 45))
                 c.add_widget(self.btn("ARENA Y TORNEOS REALES (Apostar y Competir)", (0.28, 0.18, 0.08, 1), lambda: self.ir_subvista("TORNEO"), 45))
                 c.add_widget(self.btn("GREMIO DE ARTESANOS (Empresas Productivas)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("GREMIO"), 45))
                 c.add_widget(self.btn(f"IR A {lug['aldea'].upper()} (Reclutar / Saquear)", (0.14, 0.25, 0.14, 1), self.alternar_aldea, 45))
-                c.add_widget(self.btn("ENTRAR A LA TABERNA (Mercenarios / Héroes / Viajero)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("TABERNA"), 45))
-                c.add_widget(self.btn(f"MERCADO ({lug['barato']} / {lug['caro']})", (0.28, 0.20, 0.09, 1), lambda: self.ir_subvista("MERCADO"), 45))
+                c.add_widget(self.btn("ENTRAR A LA TABERNA (Mayo / Mercenarios / Héroes)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("TABERNA"), 45))
+                c.add_widget(self.btn("ARMERO Y TRATANTE DE CABALLOS (Comprar / Vender Botín)", (0.22, 0.16, 0.10, 1), lambda: self.ir_subvista("ARMERO"), 45))
+                c.add_widget(self.btn(f"MERCADO DE BIENES ({lug['barato']} / {lug['caro']})", (0.28, 0.20, 0.09, 1), lambda: self.ir_subvista("MERCADO"), 45))
                 c.add_widget(self.btn("COMPRAR COMIDA (+15 = 20 denares)", (0.14, 0.25, 0.14, 1), self.comida, 45))
                 if any(ciu.get("dueno_jugador") for ciu in d["mundo"]):
-                    c.add_widget(self.btn("CORTE DE TU REINO PROPIO (Derecho a Gobernar)", (0.22, 0.14, 0.28, 1), lambda: self.ir_subvista("REINO_PROPIO"), 45))
+                    c.add_widget(self.btn("CORTE DE TU REINO PROPIO (Feudos / Derecho Gobernar)", (0.22, 0.14, 0.28, 1), lambda: self.ir_subvista("REINO_PROPIO"), 45))
                 c.add_widget(self.btn(f"ASEDIAR {lug['ciudad'].upper()} (Guarnición: {lug['guarnicion']})", (0.36, 0.10, 0.10, 1), self.asediar, 45))
         elif self.pestana == "EJERCITO":
-            t = d["tropas"]
-            c.add_widget(self.lbl(f"TROPA ({self.juego.total_tropas()}/{self.juego.limite_tropas()}) | EXP: {d.get('exp_tropas', 0)}/25\nRec:{t['reclutas']} Inf:{t['infanteria']} Arq:{t['arqueros']} Cab:{t['caballeria']}\nPrisioneros: {d.get('prisioneros', 0)}", sp=13, caja=True))
-            c.add_widget(self.btn("ASCENDER RECLUTA (25 den + 25 EXP)", (0.14, 0.25, 0.14, 1), self.ascender, 45))
-            c.add_widget(self.lbl(f"COMPAÑEROS EN TU COMPAÑÍA ({len(d['companeros'])}/16) - Toca para hablar:", (0.79, 0.63, 0.31, 1), 13, True))
+            roster = self.sincronizar_roster()
+            exp_t = d.get("exp_tropas", 0)
+            c.add_widget(self.lbl(f"EJÉRCITO ({self.juego.total_tropas()}/{self.juego.limite_tropas()}) | EXP Tropa: {exp_t} | Prisioneros: {d.get('prisioneros', 0)}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+            if self.unidad_mejorar and self.unidad_mejorar in roster:
+                u_sel = self.unidad_mejorar
+                info_u = ARBOL_TROPAS.get(u_sel, {})
+                c.add_widget(self.lbl(f"ELIGE RAMA DE ASCENSO PARA {u_sel.upper()} ({info_u.get('costo', 20)} den + {info_u.get('exp', 20)} EXP):", (0.95, 0.85, 0.45, 1), 13, True, caja=True))
+                for dest in info_u.get("opciones", []):
+                    cat_d = ARBOL_TROPAS.get(dest, {}).get("cat", "").upper()
+                    c.add_widget(self.btn(f"ASCENDER A {dest.upper()} [{cat_d}]", (0.14, 0.25, 0.14, 1), lambda o=u_sel, dst=dest: self.confirmar_ascenso(o, dst), 45))
+                c.add_widget(self.btn("CANCELAR MEJORA", (0.28, 0.10, 0.10, 1), lambda: self.seleccionar_mejora(None), 42))
+            for u_nom, cant in roster.items():
+                info_u = ARBOL_TROPAS.get(u_nom, {"reino": "Calradia", "cat": "tropa", "costo": 0, "exp": 0, "opciones": []})
+                fila = BoxLayout(size_hint_y=None, height="44dp", spacing=6)
+                et_u = CajaPergamino(text=f"{u_nom} x{cant} ({info_u['reino']})", color=(0.91, 0.86, 0.77, 1), font_size="12sp", bold=True, halign="left", valign="middle")
+                et_u.bind(width=lambda inst, w: setattr(inst, "text_size", (w - 16, None)))
+                fila.add_widget(et_u)
+                if info_u.get("opciones"):
+                    puede = (exp_t >= info_u["exp"] and d["denares"] >= info_u["costo"])
+                    b_mej = BotonMedieval(text="MEJORAR" if puede else f"{info_u['exp']}EXP/{info_u['costo']}d", bg=(0.14, 0.25, 0.14, 1) if puede else (0.16, 0.14, 0.12, 1), font_size="11sp", size_hint_x=None, width="108dp")
+                    b_mej.bind(on_release=lambda inst, u=u_nom: self.seleccionar_mejora(u))
+                    fila.add_widget(b_mej)
+                c.add_widget(fila)
+            if d.get("prisioneros", 0) > 0:
+                c.add_widget(self.btn(f"RECLUTAR PRISIONEROS A TUS FILAS ({d['prisioneros']} disp. | -5 Moral)", (0.28, 0.20, 0.09, 1), self.reclutar_prisioneros, 44))
+            if d["companeros"]:
+                c.add_widget(self.btn(f"ENVIAR A {d['companeros'][0].upper()} A DIFUNDIR TU NOMBRE (+5 Derecho Gobernar)", (0.18, 0.20, 0.30, 1), self.enviar_companero_derecho, 44))
+            c.add_widget(self.lbl(f"COMPAÑEROS ({len(d['companeros'])}/17) - Toca para ver armas, habilidad o mejorar:", (0.79, 0.63, 0.31, 1), 13, True))
             for comp in d["companeros"]:
                 nv = d.setdefault("equipo_companeros", {}).get(comp, 0)
                 c.add_widget(self.btn(f"HABLAR CON {comp.upper()} (Equipo Nv.{nv})", (0.17, 0.13, 0.09, 1), lambda x=comp: self.interaccion_companero(x), 45))
         elif self.pestana == "HEROE":
             st = d["stats"]; pts = d.get("puntos_stat", 0); hon = d.get("honor", 0); dg = d.get("derecho_gobernar", 0)
-            c.add_widget(self.lbl(f"{d['nombre'].upper()}\nRango: {d.get('rango_politico', 'Aventurero Libre')}\nCónyuge: {d.get('conyuge', 'Soltero/a')}\nRenombre: {d.get('renombre', 0)} | Honor: {hon} | Derecho Gobernar: {dg}\n\nATRIBUTOS (Puntos libres: {pts}):\n• Fuerza: {st['fuerza']} | Agilidad: {st['agilidad']}\n• Inteligencia: {st['inteligencia']} | Carisma: {st['carisma']}\n\nHABILIDADES:\n• Liderazgo: {self.juego.skill_efectiva('liderazgo')} | Táctica: {self.juego.skill_efectiva('tactica')}\n• Cirugía: {self.juego.skill_efectiva('cirugia')} | Ingeniería: {self.juego.skill_efectiva('ingenieria')}\n• Saqueo: {self.juego.skill_efectiva('saqueo')} | Comercio: {self.juego.skill_efectiva('comercio')}", sp=13, caja=True))
+            eq_h = d.setdefault("equipo_heroe", {"arma": "Espada Corta", "escudo": "Escudo Redondo", "armadura": "Cota de Malla", "montura": "Caballo de Silla"})
+            bono_eq = self.bono_equipo_heroe()
+            c.add_widget(self.lbl(f"{d['nombre'].upper()} (Bono Equipo: +{bono_eq} Combate)\nRango: {d.get('rango_politico', 'Aventurero Libre')}\nCónyuge: {d.get('conyuge', 'Soltero/a')}\nRenombre: {d.get('renombre', 0)} | Honor: {hon} | Derecho Gobernar: {dg}\n\nEQUIPO ACTUAL:\n• Arma: {eq_h.get('arma', 'Ninguna')} | Escudo: {eq_h.get('escudo', 'Ninguno')}\n• Armadura: {eq_h.get('armadura', 'Ninguna')} | Montura: {eq_h.get('montura', 'Ninguna')}\n\nATRIBUTOS (Puntos libres: {pts}):\n• Fuerza: {st['fuerza']} | Agilidad: {st['agilidad']}\n• Inteligencia: {st['inteligencia']} | Carisma: {st['carisma']}\n\nHABILIDADES:\n• Liderazgo: {self.juego.skill_efectiva('liderazgo')} | Táctica: {self.juego.skill_efectiva('tactica')}\n• Cirugía: {self.juego.skill_efectiva('cirugia')} | Ingeniería: {self.juego.skill_efectiva('ingenieria')}\n• Saqueo: {self.juego.skill_efectiva('saqueo')} | Comercio: {self.juego.skill_efectiva('comercio')}", sp=12, caja=True))
+            mochila = d.setdefault("mochila_equipo", {})
+            if any(v > 0 for v in mochila.values()):
+                c.add_widget(self.lbl("MOCHILA DE EQUIPO Y BOTÍN SAQUEADO (Equipar):", (0.79, 0.63, 0.31, 1), 13, True))
+                for item, cant in list(mochila.items()):
+                    if cant > 0 and item in EQUIPO_CATALOGO:
+                        sl = EQUIPO_CATALOGO[item]["slot"]
+                        c.add_widget(self.btn(f"EQUIPAR {item.upper()} x{cant} [{sl.upper()} +{EQUIPO_CATALOGO[item]['bono']}]", (0.14, 0.25, 0.14, 1), lambda it=item: self.equipar_desde_mochila(it), 42))
             if pts > 0:
                 for atr in ("fuerza", "agilidad", "inteligencia", "carisma"):
                     c.add_widget(self.btn(f"+1 {atr.upper()}", (0.14, 0.25, 0.14, 1), lambda a=atr: self.subir_atr(a), 44))
@@ -469,10 +620,10 @@ class WarbandApp(App):
         elif self.pestana == "NOTAS":
             rels = self._asegurar_relaciones()
             txt_rel = "\n".join([f"• {rk}: {val:+d} ({'Aliado' if val>=20 else ('En Guerra' if val<=-15 else 'Neutral')})" for rk, val in rels.items()])
-            feudos = [ciu["ciudad"] for ciu in d["mundo"] if ciu.get("dueno_jugador")]
-            emps = [f"{k} ({v})" for k, v in d.get("empresas", {}).items()]
+            feudos = [f"{ciu['ciudad']} (Guarnición: {ciu.get('guarnicion', 0)} | +350 den/sem)" for ciu in d["mundo"] if ciu.get("dueno_jugador")]
+            emps = [f"{k}: {v} (+180 den/sem)" for k, v in d.get("empresas", {}).items()]
             guerras = d.get("guerras_activas", ["Reino de Swadia vs Reino de Rhodok"])
-            c.add_widget(self.lbl(f"DIPLOMACIA Y RELACIONES:\n{txt_rel}\n\nGUERRAS EN CALRADIA:\n• " + "\n• ".join(guerras) + f"\n\nTUS FEUDOS: {', '.join(feudos) if feudos else 'Ninguno'}\nTUS EMPRESAS: {', '.join(emps) if emps else 'Ninguna'}", sp=13, caja=True))
+            c.add_widget(self.lbl(f"DIPLOMACIA Y RELACIONES:\n{txt_rel}\n\nGUERRAS EN CALRADIA:\n• " + "\n• ".join(guerras) + f"\n\nTUS FEUDOS:\n• " + ("\n• ".join(feudos) if feudos else "Ninguno") + f"\n\nTUS EMPRESAS PRODUCTIVAS:\n• " + ("\n• ".join(emps) if emps else "Ninguna"), sp=12, caja=True))
         elif self.pestana == "REGISTRO":
             reg = d.get("registro_acciones", [])
             cuerpo_reg = "\n".join(f"• {linea}" for linea in reversed(reg)) if reg else "Aún no hay movimientos registrados."
@@ -500,13 +651,20 @@ class WarbandApp(App):
         dia_antes = d.get("dia", 1)
         evs = self.juego.avanzar_dia()
         inst = d.get("stats", {}).get("inteligencia", 5) + self.juego.skill_efectiva("liderazgo") * 2
+        if "Lezalit" in d.get("companeros", []): inst += 5
         if d.get("tropas", {}).get("reclutas", 0) > 0:
             d["exp_tropas"] = d.get("exp_tropas", 0) + inst
             evs.append(f"Instrucción nocturna: +{inst} EXP de tropa.")
-        if d.get("dia", 1) // 7 > dia_antes // 7 and d.get("empresas"):
-            renta = len(d["empresas"]) * 180
-            d["denares"] += renta
-            evs.append(f"Rentas de tus {len(d['empresas'])} empresas: +{renta} denares.")
+        if d.get("dia", 1) // 7 > dia_antes // 7:
+            if d.get("empresas"):
+                renta = len(d["empresas"]) * 180
+                d["denares"] += renta
+                evs.append(f"Rentas de tus {len(d['empresas'])} empresas: +{renta} denares.")
+            feudos_j = [ciu for ciu in d["mundo"] if ciu.get("dueno_jugador")]
+            if feudos_j:
+                imp = len(feudos_j) * 350
+                d["denares"] += imp
+                evs.append(f"Impuestos de tus {len(feudos_j)} feudos: +{imp} denares.")
         if d.get("dia", 1) % 5 == 0:
             reinos = list(self._asegurar_relaciones().keys())
             r1, r2 = random.sample(reinos, 2)
@@ -527,6 +685,7 @@ class WarbandApp(App):
 
     def elegir_reino_viaje(self, rk):
         self.reino_viaje = rk; self.subvista = "VIAJAR_CIUDAD"; self.dibujar()
+
     def nav_click(self, k):
         if k == "GUARDAR":
             ok = self.guardar_partida_real()
@@ -540,15 +699,9 @@ class WarbandApp(App):
         else:
             self.pestana = k; self.subvista = "PRINCIPAL"; self.dibujar()
 
-    def alternar_aldea(self):
-        self.juego.datos["en_aldea"] = not self.juego.datos.get("en_aldea", False)
-        destino = self.juego.lugar_actual()["aldea"] if self.juego.datos["en_aldea"] else self.juego.lugar_actual()["ciudad"]
-        self.mensaje = f"Entras en {destino}."
-        self.anotar_registro(self.mensaje)
-        self.dibujar()
-
     def orden_batalla(self, k):
-        b = self.juego.datos.get("batalla")
+        d = self.juego.datos
+        b = d.get("batalla")
         if b and not self.batalla_info:
             ene = b["enemigo"]
             self.batalla_info = {
@@ -557,24 +710,39 @@ class WarbandApp(App):
                 "ini_enemigos": ene["inf"] + ene["arq"] + ene["cab"]
             }
         terminada, res_txt = self.juego.resolver_turno_batalla(k)
-        if terminada and self.batalla_info:
+        termino_real = terminada or (not d.get("batalla"))
+        if termino_real and self.batalla_info:
+            self.sincronizar_roster()
             fin_propios = self.juego.total_tropas()
             bajas_tuyas = max(0, self.batalla_info["ini_propios"] - fin_propios)
-            bajas_ene = self.batalla_info["ini_enemigos"] if fin_propios > 0 else max(0, self.batalla_info["ini_enemigos"] // 2)
             gano = (fin_propios > 0) and ("derrota" not in res_txt.lower()) and ("caes" not in res_txt.lower())
+            bajas_ene = self.batalla_info["ini_enemigos"] if gano else max(1, self.batalla_info["ini_enemigos"] // 2)
             estado = "¡VICTORIA EN BATALLA!" if gano else "DERROTA EN BATALLA"
-            parte = f"{estado} vs {self.batalla_info['nombre']}\nBajas tuyas: {bajas_tuyas} | Bajas enemigas: {bajas_ene}\n{res_txt}"
+            extra_botin = ""
+            if gano:
+                pieza = random.choice(BOTIN_POSIBLE)
+                d.setdefault("mochila_equipo", {})[pieza] = d["mochila_equipo"].get(pieza, 0) + 1
+                extra_botin = f"\nBotín saqueado: +1 {pieza}"
+            parte = f"{estado} vs {self.batalla_info['nombre']}\nBajas tuyas: {bajas_tuyas} | Bajas enemigas: {bajas_ene}{extra_botin}\n{res_txt}"
             self.mensaje = parte
             self.anotar_registro(f"{estado} vs {self.batalla_info['nombre']} (Bajas: {bajas_tuyas} tuyas / {bajas_ene} enemigas).")
             self.batalla_info = None
         else:
             self.mensaje = res_txt
         self.dibujar()
+    def alternar_aldea(self):
+        self.juego.datos["en_aldea"] = not self.juego.datos.get("en_aldea", False)
+        destino = self.juego.lugar_actual()["aldea"] if self.juego.datos["en_aldea"] else self.juego.lugar_actual()["ciudad"]
+        self.mensaje = f"Entras en {destino}."
+        self.anotar_registro(self.mensaje)
+        self.dibujar()
 
     def patrullar(self):
         evs = self._avanzar_dia_completo()
         tot = self.juego.total_tropas()
-        if tot < 12:
+        if random.random() < 0.25 and tot >= 10:
+            ene = {"nombre": "Guarida Secreta de Bandidos", "inf": 8, "arq": 5, "cab": 2, "oro": 420, "renombre": 30, "exp": 140}
+        elif tot < 12:
             ene = {"nombre": "Saqueadores Solitarios", "inf": random.randint(3, 5), "arq": random.randint(0, 1), "cab": 0, "oro": 65, "renombre": 8, "exp": 35}
         else:
             pool = ENEMIGOS_BASE[:3] if tot < 24 else ENEMIGOS_BASE
@@ -584,329 +752,543 @@ class WarbandApp(App):
         self.mensaje = f"¡Avistas a {ene['nombre']}! " + " ".join(evs)
         self.anotar_registro(f"Patrullas y encuentras a {ene['nombre']}.")
         self.dibujar()
+
     def viajar_a(self, idx):
         d = self.juego.datos; d["en_aldea"] = False; d["ciudad_id"] = idx
-        self.subvista = "PRINCIPAL"
         evs = self._avanzar_dia_completo()
-        ciu = self.juego.lugar_actual()["ciudad"]
+        lug = self.juego.lugar_actual()
+        ciu = lug["ciudad"]; fac = lug["faccion"]
+        azar = random.random()
+        if azar < 0.22:
+            self.encuentro_actual = {
+                "tipo": "CARAVANA", "faccion": fac,
+                "desc": f"En el camino hacia {ciu} te cruzas con una Caravana Comercial de {fac}.",
+                "opciones": [("Escoltar caravana hasta la ciudad (+140 den | +4 Relación)", "ESCOLTAR"), ("Asaltar y saquear la caravana (+380 den | -20 Relación)", "ASALTAR"), ("Dejar pasar en paz", "PASAR")]
+            }
+            self.subvista = "ENCUENTRO"
+        elif azar < 0.42:
+            lord = LORES_POR_CIUDAD.get(ciu, "Conde Haringoth")
+            self.encuentro_actual = {
+                "tipo": "LORD", "faccion": fac, "lord": lord,
+                "desc": f"La hueste de {lord} ({fac}) marcha por el camino real cerca de {ciu}.",
+                "opciones": [("Saludar con honor (+3 Relación | +5 Fama)", "SALUDAR"), ("Desafiar y atacar su ejército (Gran botín | Guerra)", "ATACAR_LORD"), ("Continuar tu marcha", "PASAR")]
+            }
+            self.subvista = "ENCUENTRO"
+        elif azar < 0.54:
+            self.encuentro_actual = {
+                "tipo": "CAZARRECOMPENSAS", "faccion": fac,
+                "desc": "Una patrulla de Cazarrecompensas de Calradia te saluda en el cruce de caminos.",
+                "opciones": [("Reclutar 2 Cazarrecompensas a caballo (120 den)", "RECLUTAR_CAZA"), ("Pedir informes y seguir marcha", "PASAR")]
+            }
+            self.subvista = "ENCUENTRO"
+        else:
+            self.subvista = "PRINCIPAL"
         self.mensaje = f"Llegas a {ciu}. " + " ".join(evs)
         self.anotar_registro(f"Viajas hasta {ciu}.")
         self.dibujar()
 
-    def reclutar_1(self):
-        d = self.juego.datos
-        if d["denares"] >= 10 and self.juego.total_tropas() + 1 <= self.juego.limite_tropas():
-            d["denares"] -= 10; d["tropas"]["reclutas"] += 1
-            self.mensaje = "Reclutas 1 voluntario de la aldea."
-            self.anotar_registro(f"Reclutas 1 voluntario en {self.juego.lugar_actual()['aldea']}.")
-        else: self.mensaje = "Sin denares suficientes o límite alcanzado."
+    def resolver_encuentro(self, act):
+        d = self.juego.datos; enc = self.encuentro_actual or {}; fac = enc.get("faccion", "Reino de Swadia")
+        rels = self._asegurar_relaciones()
+        self.subvista = "PRINCIPAL"; self.encuentro_actual = None
+        if act == "ESCOLTAR":
+            d["denares"] += 140; rels[fac] += 4; d["renombre"] += 6
+            self.mensaje = f"Escoltas la caravana de {fac} (+140 denares, +4 Relación)."
+            self.anotar_registro(f"Escoltas caravana de {fac} (+140 den).")
+        elif act == "ASALTAR":
+            d["denares"] += 380; rels[fac] -= 20; d["honor"] = d.get("honor", 0) - 4
+            self.mensaje = f"¡Saqueas la caravana de {fac}! (+380 denares, -20 Relación, -4 Honor)."
+            self.anotar_registro(f"Asaltas caravana de {fac} (+380 den).")
+        elif act == "SALUDAR":
+            rels[fac] += 3; d["renombre"] += 5
+            self.mensaje = f"Intercambias saludos caballerescos con {enc.get('lord', 'el Señor')} (+3 Relación, +5 Fama)."
+            self.anotar_registro(f"Saludas a {enc.get('lord', 'un Lord')} en el camino.")
+        elif act == "ATACAR_LORD":
+            rels[fac] -= 25
+            ene = {"nombre": f"Hueste de {enc.get('lord', 'Lord Vasallo')}", "inf": 12, "arq": 7, "cab": 5, "oro": 650, "renombre": 45, "exp": 200}
+            self.batalla_info = {"nombre": ene["nombre"], "ini_propios": self.juego.total_tropas(), "ini_enemigos": 24}
+            self.juego.iniciar_batalla(ene)
+            self.mensaje = f"¡Cargas contra {ene['nombre']}!"
+            self.anotar_registro(f"Atacas a {ene['nombre']}.")
+        elif act == "RECLUTAR_CAZA":
+            if d["denares"] >= 120 and self.juego.total_tropas() + 2 <= self.juego.limite_tropas():
+                d["denares"] -= 120
+                r = d.setdefault("roster", {})
+                r["Cazarrecompensas"] = r.get("Cazarrecompensas", 0) + 2
+                self.sincronizar_roster()
+                self.mensaje = "¡2 Cazarrecompensas se unen a tu caballería!"
+                self.anotar_registro("Reclutas 2 Cazarrecompensas en el camino.")
+            else:
+                self.mensaje = "Sin denares o espacio suficiente en tu grupo."
+        else:
+            self.mensaje = "Continúas tu marcha sin contratiempos."
         self.dibujar()
 
+    def reclutar_1(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        if d["denares"] >= 10 and self.juego.total_tropas() + 1 <= self.juego.limite_tropas():
+            d["denares"] -= 10
+            rec_nom = RECLUTA_POR_REINO.get(lug["faccion"], "Recluta Swadiano")
+            r = d.setdefault("roster", {})
+            r[rec_nom] = r.get(rec_nom, 0) + 1
+            self.sincronizar_roster()
+            self.mensaje = f"Reclutas 1 {rec_nom} en {lug['aldea']}."
+            self.anotar_registro(f"Reclutas 1 {rec_nom} en {lug['aldea']}.")
+        else: self.mensaje = "Sin denares suficientes o límite alcanzado."
+        self.dibujar()
+    def seleccionar_mejora(self, unidad):
+        self.unidad_mejorar = unidad
+        self.dibujar()
+
+    def confirmar_ascenso(self, origen, destino):
+        d = self.juego.datos
+        roster = d.setdefault("roster", {})
+        info_u = ARBOL_TROPAS.get(origen, {})
+        costo, exp_req = info_u.get("costo", 20), info_u.get("exp", 20)
+        if roster.get(origen, 0) > 0 and d["denares"] >= costo and d.get("exp_tropas", 0) >= exp_req:
+            d["denares"] -= costo
+            d["exp_tropas"] -= exp_req
+            roster[origen] -= 1
+            if roster[origen] <= 0: del roster[origen]
+            roster[destino] = roster.get(destino, 0) + 1
+            self.unidad_mejorar = None
+            self.sincronizar_roster()
+            self.mensaje = f"¡{origen} asciende a {destino}!"
+            self.anotar_registro(f"Asciendes {origen} -> {destino}.")
+        else:
+            self.mensaje = f"Necesitas {costo} denares y {exp_req} EXP."
+        self.dibujar()
+
+    def reclutar_prisioneros(self):
+        d = self.juego.datos
+        cant = d.get("prisioneros", 0)
+        espacio = self.juego.limite_tropas() - self.juego.total_tropas()
+        reclutables = min(cant, espacio)
+        if reclutables > 0:
+            d["prisioneros"] -= reclutables
+            d["moral"] = max(10, d["moral"] - 5)
+            r = d.setdefault("roster", {})
+            r["Espadachín Mercenario"] = r.get("Espadachín Mercenario", 0) + reclutables
+            self.sincronizar_roster()
+            self.mensaje = f"Convences a {reclutables} prisioneros para unirse a tus filas (-5 Moral)."
+            self.anotar_registro(f"Reclutas {reclutables} prisioneros.")
+        else:
+            self.mensaje = "No tienes espacio en tu grupo para reclutar prisioneros."
+        self.dibujar()
+
+    def enviar_companero_derecho(self):
+        d = self.juego.datos
+        if d["companeros"] and d["denares"] >= 100:
+            d["denares"] -= 100
+            comp = d["companeros"][0]
+            d["derecho_gobernar"] = min(100, d.get("derecho_gobernar", 0) + 5)
+            self.mensaje = f"{comp} difunde tu nombre por Calradia (+5 Derecho a Gobernar -> {d['derecho_gobernar']}/100)."
+            self.anotar_registro(f"Envías a {comp} a ganar Derecho a Gobernar (+5).")
+        else:
+            self.mensaje = "Necesitas un compañero y 100 denares para el viaje."
+        self.dibujar()
+
+    def comprar_equipo(self, item, precio):
+        d = self.juego.datos
+        if d["denares"] >= precio:
+            d["denares"] -= precio
+            d.setdefault("mochila_equipo", {})[item] = d["mochila_equipo"].get(item, 0) + 1
+            self.mensaje = f"Compras {item} por {precio} denares (guardado en Mochila)."
+            self.anotar_registro(f"Compras {item} en el Armero ({precio} den).")
+        else:
+            self.mensaje = f"Necesitas {precio} denares."
+        self.dibujar()
+
+    def vender_equipo(self, item, valor):
+        d = self.juego.datos
+        moch = d.setdefault("mochila_equipo", {})
+        if moch.get(item, 0) > 0:
+            moch[item] -= 1
+            if moch[item] <= 0: del moch[item]
+            d["denares"] += valor
+            self.mensaje = f"Vendes {item} al Armero por +{valor} denares."
+            self.anotar_registro(f"Vendes {item} (+{valor} den).")
+        self.dibujar()
+
+    def equipar_desde_mochila(self, item):
+        d = self.juego.datos
+        moch = d.setdefault("mochila_equipo", {})
+        info = EQUIPO_CATALOGO.get(item)
+        if info and moch.get(item, 0) > 0:
+            slot = info["slot"]
+            eq_h = d.setdefault("equipo_heroe", {})
+            anterior = eq_h.get(slot)
+            moch[item] -= 1
+            if moch[item] <= 0: del moch[item]
+            if anterior:
+                moch[anterior] = moch.get(anterior, 0) + 1
+            eq_h[slot] = item
+            self.mensaje = f"¡Equipas {item} en {slot.upper()} (+{info['bono']} Combate)!"
+            self.anotar_registro(f"Equipas {item} ({slot}).")
+        self.dibujar()
     def saquear_aldea(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
-        botin = random.randint(250, 550)
-        d["denares"] += botin; d["honor"] = d.get("honor", 0) - 5
-        rels = self._asegurar_relaciones(); rels[lug["faccion"]] -= 15
-        d.setdefault("aldeas_saqueadas", [])
-        if lug["aldea"] not in d["aldeas_saqueadas"]: d["aldeas_saqueadas"].append(lug["aldea"])
-        self.mensaje = f"¡Saqueas {lug['aldea']}! +{botin} denares (-5 Honor, -15 relación con {lug['faccion']})."
-        self.anotar_registro(f"Saqueas {lug['aldea']} (+{botin} denares).")
+        rels = self._asegurar_relaciones()
+        d["denares"] += 260; d["comida"] += 12; d["honor"] = d.get("honor", 0) - 6
+        rels[lug["faccion"]] -= 15
+        self.mensaje = f"¡Saqueas {lug['aldea']}! +260 denares, +12 comida, -6 Honor y -15 relación con {lug['faccion']}."
+        self.anotar_registro(f"Saqueas {lug['aldea']} (+260 den, -6 Honor).")
         self.dibujar()
 
     def comida(self):
         d = self.juego.datos
         if d["denares"] >= 20:
-            d["denares"] -= 20; d["comida"] += 15; self.mensaje = "+15 Provisiones añadidas."
-            self.anotar_registro("Compras +15 provisiones.")
-        else: self.mensaje = "Necesitas 20 denares."
+            d["denares"] -= 20; d["comida"] += 15; self.mensaje = "Compras +15 raciones de comida."
+            self.anotar_registro("Compras +15 raciones de comida.")
+        else: self.mensaje = "Sin denares."
         self.dibujar()
 
     def comprar_prod(self, prod, precio):
         d = self.juego.datos
         if d["denares"] >= precio:
             d["denares"] -= precio; d["inventario"][prod] = d["inventario"].get(prod, 0) + 1
-            self.mensaje = f"Compras 1 de {prod} por {precio} denares."
-            self.anotar_registro(f"Compras {prod} ({precio} den) en {self.juego.lugar_actual()['ciudad']}.")
-        else: self.mensaje = "No tienes suficientes denares."
+            if "comida" in prod.lower() or "pan" in prod.lower() or "carne" in prod.lower():
+                d["comida"] += 3
+            self.mensaje = f"Compras {prod} por {precio} denares."
+            self.anotar_registro(f"Compras {prod} ({precio} den).")
+        else: self.mensaje = "Sin denares."
         self.dibujar()
 
     def vender_prod(self, prod, precio):
         d = self.juego.datos
         if d["inventario"].get(prod, 0) > 0:
-            d["inventario"][prod] -= 1
-            if d["inventario"][prod] <= 0: del d["inventario"][prod]
-            d["denares"] += precio; self.mensaje = f"Vendes 1 de {prod} por +{precio} denares."
-            self.anotar_registro(f"Vendes {prod} (+{precio} den) en {self.juego.lugar_actual()['ciudad']}.")
-        self.dibujar()
-
-    def vender_prisioneros(self):
-        d = self.juego.datos; cant = d.get("prisioneros", 0); pago = cant * 12
-        d["denares"] += pago; d["prisioneros"] = 0; self.mensaje = f"Vendes tus prisioneros al rescatador por {pago} denares."
-        if cant > 0: self.anotar_registro(f"Vendes {cant} prisioneros (+{pago} den).")
+            d["inventario"][prod] -= 1; d["denares"] += precio
+            self.mensaje = f"Vendes {prod} por +{precio} denares."
+            self.anotar_registro(f"Vendes {prod} (+{precio} den).")
         self.dibujar()
 
     def ronda_taberna(self):
         d = self.juego.datos
         if d["denares"] >= 25:
             d["denares"] -= 25; d["moral"] = min(100, d["moral"] + 12)
-            self.mensaje = "Invitas a una ronda de cerveza (+12 Moral de la compañía)."
-            self.anotar_registro("Invitas a ronda en la taberna (+12 Moral).")
+            self.mensaje = "Invitas a una ronda en la taberna (+12 Moral)."
+            self.anotar_registro("Invitas a una ronda en la taberna (+12 Moral).")
         else: self.mensaje = "Necesitas 25 denares."
         self.dibujar()
 
     def rumores_tabernero(self):
-        ciu_azar = random.choice(self.juego.datos["mundo"])
-        self.mensaje = f"Tabernero: «En {ciu_azar['ciudad']} ({ciu_azar['faccion']}) pagan oro por {ciu_azar['caro']}, y el Señor busca mercenarios»."
+        lug = self.juego.lugar_actual()
+        rumores = [
+            f"Dicen que en {lug['ciudad']} pagan bien por sedas y especias.",
+            "Las patrullas de bandidos se han vuelto más audaces en los caminos.",
+            "Los talleres de tintorería y herrería dan renta segura cada semana.",
+            "Mayo anda buscando un buen capitán para repartir hachazos en Calradia."
+        ]
+        self.mensaje = "Tabernero: " + random.choice(rumores)
+        self.dibujar()
+    def vender_prisioneros(self):
+        d = self.juego.datos; p = d.get("prisioneros", 0)
+        if p > 0:
+            gan = p * 55; d["prisioneros"] = 0; d["denares"] += gan
+            self.mensaje = f"Vendes {p} prisioneros al intermediario por +{gan} denares."
+            self.anotar_registro(f"Vendes {p} prisioneros (+{gan} den).")
+        else: self.mensaje = "No tienes prisioneros que vender."
         self.dibujar()
 
-    def contratar_mercenarios(self, nombre, tipo_tropa, cantidad, costo):
+    def contratar_mercenarios(self, nom, cant, costo):
         d = self.juego.datos
-        if self.juego.total_tropas() + cantidad > self.juego.limite_tropas():
-            self.mensaje = "No tienes espacio suficiente en tu grupo."
-        elif d["denares"] >= costo:
-            d["denares"] -= costo; d["tropas"][tipo_tropa] += cantidad
-            self.mensaje = f"¡Contratas {cantidad} {nombre} por {costo} denares!"
-            self.anotar_registro(f"Contratas {cantidad} {nombre}.")
-        else: self.mensaje = f"Necesitas {costo} denares."
+        if d["denares"] >= costo and self.juego.total_tropas() + cant <= self.juego.limite_tropas():
+            d["denares"] -= costo
+            r = d.setdefault("roster", {})
+            r[nom] = r.get(nom, 0) + cant
+            self.sincronizar_roster()
+            self.mensaje = f"Contratas {cant} {nom} por {costo} denares."
+            self.anotar_registro(f"Contratas {cant} {nom} ({costo} den).")
+        else: self.mensaje = "Sin denares o sin espacio en el ejército."
         self.dibujar()
 
-    def comprar_libro(self, nombre_libro, skill, precio):
+    def contratar_comp(self, comp):
+        d = self.juego.datos
+        if comp["nombre"] in d["companeros"]:
+            self.mensaje = f"{comp['nombre']} ya está en tu grupo."; self.dibujar(); return
+        if d["denares"] >= comp["costo"]:
+            d["denares"] -= comp["costo"]; d["companeros"].append(comp["nombre"])
+            d.setdefault("equipo_companeros", {})[comp["nombre"]] = 0
+            if comp["nombre"] == "Mayo":
+                self.mensaje = "¡Mayo se une a ti! '¡Vamos allá, Titi! Que hoy se reparten hachazos por Calradia.'"
+            else:
+                self.mensaje = f"{comp['nombre']} ({comp['rol']}) se une a tu grupo."
+            self.anotar_registro(f"Reclutas a {comp['nombre']}.")
+        else: self.mensaje = f"Necesitas {comp['costo']} denares."
+        self.dibujar()
+
+    def comprar_libro(self, nom, skill, precio):
         d = self.juego.datos
         if d["denares"] >= precio:
-            d["denares"] -= precio; d.setdefault("libros_leidos", []).append(nombre_libro)
-            d.setdefault("skills", {})[skill] = d.get("skills", {}).get(skill, 0) + 1
-            self.mensaje = f"Lees «{nombre_libro}». ¡{skill.upper()} sube +1 permanentemente!"
-            self.anotar_registro(f"Lees «{nombre_libro}» (+1 {skill}).")
-        else: self.mensaje = f"Necesitas {precio} denares."
+            d["denares"] -= precio; d.setdefault("libros_leidos", []).append(nom)
+            d["skills"][skill] = d["skills"].get(skill, 0) + 1
+            self.mensaje = f"Lees '{nom}' (+1 {skill.capitalize()})."
+            self.anotar_registro(f"Lees '{nom}' (+1 {skill}).")
+        else: self.mensaje = "Sin denares."
         self.dibujar()
 
     def hablar_viajero(self):
         d = self.juego.datos
         if d["denares"] >= 30:
             d["denares"] -= 30
-            libres = [cp["nombre"] for cp in COMPANEROS_DB if cp["nombre"] not in d["companeros"]]
-            ciu_pista = random.choice(d["mundo"])["ciudad"]
-            quien = random.choice(libres) if libres else "un Pretendiente al trono"
-            self.mensaje = f"Viajero: «Vi a {quien} en la taberna de {ciu_pista} hace unos días»."
-            self.anotar_registro(f"Viajero ubica a {quien} en {ciu_pista}.")
-        else: self.mensaje = "El Viajero pide 30 denares."
+            libres = [c["nombre"] for c in COMPANEROS_DB if c["nombre"] not in d["companeros"]]
+            pista = random.choice(libres) if libres else "todos los grandes héroes"
+            self.mensaje = f"Viajero: 'Vi a {pista} rondando las tabernas de Calradia'."
+        else: self.mensaje = "Necesitas 30 denares."
         self.dibujar()
 
     def hablar_trovador(self):
         d = self.juego.datos
         if d["denares"] >= 60:
-            d["denares"] -= 60; d["poemas"] = d.get("poemas", 0) + 1; d["renombre"] += 8
-            self.mensaje = "Aprendes un poema caballeresco (+8 Fama). ¡Úsalo en el Castillo!"
-            self.anotar_registro("Aprendes un poema del Trovador.")
+            d["denares"] -= 60; d["poemas"] = d.get("poemas", 0) + 1
+            self.mensaje = "Aprendes un poema de cortejo del Trovador."
         else: self.mensaje = "Necesitas 60 denares."
         self.dibujar()
 
     def mision_aldeano_taberna(self):
-        d, lug = self.juego.datos, self.juego.lugar_actual()
-        d["honor"] = d.get("honor", 0) + 4; d["renombre"] += 12
-        ene = {"nombre": f"Bandidos de {lug['aldea']}", "inf": 6, "arq": 3, "cab": 1, "oro": 180, "renombre": 15, "exp": 75}
-        self.batalla_info = {"nombre": ene["nombre"], "ini_propios": self.juego.total_tropas(), "ini_enemigos": 10}
-        self.juego.iniciar_batalla(ene)
-        self.mensaje = f"¡Acudes en auxilio de {lug['aldea']}! (+4 Honor)."
-        self.anotar_registro(f"Defiendes {lug['aldea']} contra bandidos.")
-        self.dibujar()
-
-    def contratar_comp(self, comp):
-        d = self.juego.datos
-        if d["denares"] >= comp["costo"]:
-            d["denares"] -= comp["costo"]; d["companeros"].append(comp["nombre"])
-            self.mensaje = f"¡{comp['nombre']} ({comp['rol']}) se une a tu compañía!"
-            self.anotar_registro(f"Reclutas al compañero {comp['nombre']}.")
-        else: self.mensaje = f"Necesitas {comp['costo']} denares."
+        d = self.juego.datos; d["honor"] = d.get("honor", 0) + 3; d["renombre"] += 10; d["denares"] += 120
+        self.mensaje = "¡Liberas la aldea de bandidos! +3 Honor, +10 Fama y +120 denares."
+        self.anotar_registro("Liberas una aldea de bandidos (+3 Honor).")
         self.dibujar()
 
     def iniciar_rebelion(self, pret):
-        d, lug = self.juego.datos, self.juego.lugar_actual()
-        d["rango_politico"] = f"Mariscal Rebelde de {pret}"
-        self._asegurar_relaciones()[lug["faccion"]] -= 30
-        self.mensaje = f"¡Inicias una rebelión junto a {pret} contra {lug['faccion']}!"
-        self.anotar_registro(f"Inicias rebelión con {pret} en {lug['faccion']}.")
-        self.dibujar()
-
-    def iniciar_torneo(self, apuesta):
-        d = self.juego.datos
-        if d["denares"] >= apuesta:
-            d["denares"] -= apuesta; self.torneo_apuesta = apuesta; self.torneo_ronda = 1
-            self.mensaje = f"Apuestas {apuesta} denares. ¡Comienza la Ronda 1 en la Arena!"
-        else: self.mensaje = f"Necesitas {apuesta} denares para apostar."
-        self.dibujar()
-
-    def luchar_ronda_torneo(self, estilo):
-        d, lug = self.juego.datos, self.juego.lugar_actual()
-        bono = d["stats"]["fuerza"] + d["stats"]["agilidad"] + (5 if estilo == "OFENSIVO" else 3)
-        if random.randint(1, 20) + bono >= 14:
-            if self.torneo_ronda < 3:
-                self.torneo_ronda += 1
-                self.mensaje = f"¡Vences la ronda con estilo {estilo}! Pasas a la Ronda {self.torneo_ronda}/3."
-            else:
-                premio = self.torneo_apuesta * 3 + 200
-                d["denares"] += premio; d["renombre"] += 25; d["torneo_ganado"] = True
-                self._asegurar_relaciones()[lug["faccion"]] += 5
-                self.torneo_ronda = 0; self.subvista = "PRINCIPAL"
-                self.mensaje = f"¡CAMPEÓN DEL TORNEO DE {lug['ciudad'].upper()}! Ganas {premio} denares y +25 Fama."
-                self.anotar_registro(f"Ganas el Torneo de {lug['ciudad']} (+{premio} den).")
-        else:
-            self.torneo_ronda = 0; self.subvista = "PRINCIPAL"
-            self.mensaje = "Caes derribado en la Arena y pierdes tu apuesta."
-            self.anotar_registro(f"Pierdes en el Torneo de {lug['ciudad']}.")
-        self.dibujar()
-
-    def abrir_empresa(self, nombre_emp):
-        d, lug = self.juego.datos, self.juego.lugar_actual()
-        if d["denares"] >= 1500:
-            d["denares"] -= 1500
-            d.setdefault("empresas", {})[lug["ciudad"]] = nombre_emp
-            self.mensaje = f"¡Abres una {nombre_emp} en {lug['ciudad']}! Cobrarás +180 denares cada semana."
-            self.anotar_registro(f"Abres {nombre_emp} en {lug['ciudad']}.")
-        else: self.mensaje = "Necesitas 1.500 denares para abrir una empresa productiva."
+        d = self.juego.datos; d["rango_politico"] = f"Campeón de {pret}"; d["renombre"] += 25
+        self.mensaje = f"¡Alzas tu estandarte por {pret}! Comienza la rebelión en Calradia."
+        self.anotar_registro(f"Inicias rebelión por {pret}.")
         self.dibujar()
 
     def hablar_lord(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
-        lord = LORES_POR_CIUDAD.get(lug["ciudad"], FACCIONES.get(lug["faccion"], {}).get("rey", "El Señor"))
-        rels = self._asegurar_relaciones()
-        if d.get("mision_activa"):
-            m = d["mision_activa"]
-            if m.get("completada"):
-                d["denares"] += m["recompensa"]; d["renombre"] += 20; d["mision_activa"] = None
-                rels[lug["faccion"]] += 8
-                self.mensaje = f"¡Misión completada! {lord} te entrega {m['recompensa']} denares (+8 relación con {lug['faccion']})."
-                self.anotar_registro(f"Completas misión para {lord} (+{m['recompensa']} den).")
-            else:
-                self.mensaje = f"{lord}: «Completa tu encargo: {m['desc']}»."
-        else:
-            d["mision_activa"] = generar_mision_lord(lug["ciudad"], lord)
-            self.mensaje = f"{lord}: «Demuestra tu valía: {d['mision_activa']['desc']}»."
-            self.anotar_registro(f"Aceptas misión de {lord} en {lug['ciudad']}.")
+        rels = self._asegurar_relaciones(); fac = lug["faccion"]
+        lord = LORES_POR_CIUDAD.get(lug["ciudad"], "El Señor")
+        m = generar_mision_lord(lug["ciudad"], lord)
+        d["denares"] += m["recompensa"]; rels[fac] += 5; d["renombre"] += 8
+        self.mensaje = f"{lord}: '{m['desc']}'. Cumplido: +{m['recompensa']} denares y +5 relación."
+        self.anotar_registro(f"Misión de {lord} completada (+{m['recompensa']} den).")
         self.dibujar()
 
+    def campana_mariscal(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        evs = self._avanzar_dia_completo()
+        d["renombre"] += 18; d["denares"] += 220
+        self.mensaje = f"Marchas en la Campaña del Mariscal de {lug['faccion']} (+18 Fama, +220 den). " + " ".join(evs)
+        self.anotar_registro(f"Campaña del Mariscal de {lug['faccion']}.")
+        self.dibujar()
+
+    def rescatar_lord_mazmorra(self, soborno):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        rels = self._asegurar_relaciones(); fac = lug["faccion"]
+        if soborno:
+            if d["denares"] < 200:
+                self.mensaje = "Necesitas 200 denares para sobornar al carcelero."; self.dibujar(); return
+            d["denares"] -= 200
+        else:
+            d["honor"] = d.get("honor", 0) + 5
+        rels[fac] += 25; d["renombre"] += 15
+        self.mensaje = f"¡Rescatas al Lord de las mazmorras de {lug['ciudad']}! +25 relación con {fac}."
+        self.anotar_registro(f"Rescatas a un Lord en {lug['ciudad']}.")
+        self.dibujar()
     def cortejar_dama(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
         dama = DAMAS_POR_CIUDAD.get(lug["ciudad"], "Lady Isolla")
-        rel = d.setdefault("relaciones_damas", {})
-        rel[dama] = rel.get(dama, 0) + 5; d["renombre"] += 5
-        self.mensaje = f"Conversas con {dama}. Afecto: {rel[dama]} (+5 Fama)."
-        self.anotar_registro(f"Cortejas a {dama} en {lug['ciudad']}.")
+        rels_d = d.setdefault("relaciones_damas", {})
+        rels_d[dama] = rels_d.get(dama, 0) + 5
+        self.mensaje = f"Conversas con {dama} en la corte (+5 Afecto -> {rels_d[dama]})."
+        self.anotar_registro(f"Cortejas a {dama} (+5 Afecto).")
         self.dibujar()
 
     def recitar_poema_dama(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
         dama = DAMAS_POR_CIUDAD.get(lug["ciudad"], "Lady Isolla")
-        d["poemas"] = max(0, d.get("poemas", 0) - 1)
-        rel = d.setdefault("relaciones_damas", {})
-        rel[dama] = rel.get(dama, 0) + 10
-        self.mensaje = f"Recitas un poema a {dama}. ¡Queda cautivada! (+10 Afecto -> {rel[dama]})."
-        self.anotar_registro(f"Recitas poema a {dama} (+10 afecto).")
+        if d.get("poemas", 0) > 0:
+            d["poemas"] -= 1
+            rels_d = d.setdefault("relaciones_damas", {})
+            rels_d[dama] = rels_d.get(dama, 0) + 10
+            self.mensaje = f"Recitas un poema a {dama} (+10 Afecto -> {rels_d[dama]})."
+            self.anotar_registro(f"Recitas poema a {dama}.")
         self.dibujar()
 
     def dedicar_torneo_dama(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
         dama = DAMAS_POR_CIUDAD.get(lug["ciudad"], "Lady Isolla")
         d["torneo_ganado"] = False
-        rel = d.setdefault("relaciones_damas", {})
-        rel[dama] = rel.get(dama, 0) + 15
-        self.mensaje = f"Dedicas tu corona de Torneo a {dama}. (+15 Afecto -> {rel[dama]})."
-        self.anotar_registro(f"Dedicas victoria de torneo a {dama}.")
+        rels_d = d.setdefault("relaciones_damas", {})
+        rels_d[dama] = rels_d.get(dama, 0) + 15
+        self.mensaje = f"Dedicas tu victoria del torneo a {dama} (+15 Afecto -> {rels_d[dama]})."
+        self.anotar_registro(f"Dedicas torneo a {dama}.")
         self.dibujar()
 
     def celebrar_boda(self, dama):
         d = self.juego.datos
         d["conyuge"] = dama
-        d["derecho_gobernar"] = d.get("derecho_gobernar", 0) + 15
+        d["derecho_gobernar"] = min(100, d.get("derecho_gobernar", 0) + 15)
         d["renombre"] += 30
         self.subvista = "BODA"
-        self.mensaje = f"¡Te casas con {dama} ante toda la corte!"
-        self.anotar_registro(f"Celebras Boda Real con {dama}.")
+        self.mensaje = f"¡Te desposas con {dama} en una Boda Real!"
+        self.anotar_registro(f"Boda Real con {dama} (+15 Derecho Gobernar).")
         self.dibujar()
 
     def organizar_banquete(self):
         d = self.juego.datos
         if d["denares"] >= 300:
-            d["denares"] -= 300; d["renombre"] += 15
+            d["denares"] -= 300
             rels = self._asegurar_relaciones()
-            for r in rels: rels[r] += 4
-            self.mensaje = "¡Organizas un gran Banquete Real! (+4 relación con todos los Reinos y +15 Fama)."
-            self.anotar_registro("Organizas un Banquete Real.")
-        else: self.mensaje = "Necesitas 300 denares para celebrar un banquete."
+            for k in rels: rels[k] += 4
+            d["renombre"] += 15
+            self.mensaje = "Organizas un banquete espléndido (+4 relación con los 6 Reinos, +15 Fama)."
+            self.anotar_registro("Organizas un banquete real.")
+        else: self.mensaje = "Necesitas 300 denares para el banquete."
         self.dibujar()
 
-    def jurar_vasallaje(self):
-        d, lug = self.juego.datos, self.juego.lugar_actual()
-        d["rango_politico"] = f"Vasallo de {lug['faccion']}"
-        lug["dueno_jugador"] = True
-        self._asegurar_relaciones()[lug["faccion"]] += 20
-        self.mensaje = f"¡Juras lealtad a {lug['faccion']} y recibes {lug['ciudad']} como feudo!"
-        self.anotar_registro(f"Juras vasallaje a {lug['faccion']} (Feudo: {lug['ciudad']}).")
-        self.dibujar()
-
-    def fundar_reino_propio(self):
+    def iniciar_torneo(self, apuesta):
         d = self.juego.datos
-        d["nombre_reino"] = f"Reino de {d.get('nombre', 'Calradia')}"
-        d["rango_politico"] = f"Rey de {d['nombre_reino']}"
-        d["derecho_gobernar"] = d.get("derecho_gobernar", 0) + 10
-        self.subvista = "REINO_PROPIO"
-        self.mensaje = f"¡Proclamas el {d['nombre_reino']} como reino independiente!"
-        self.anotar_registro(f"Fundas el {d['nombre_reino']}.")
+        if d["denares"] < apuesta:
+            self.mensaje = "No tienes suficientes denares para esa apuesta."; self.dibujar(); return
+        d["denares"] -= apuesta
+        self.torneo_apuesta = apuesta * 2
+        self.torneo_ronda = 1
+        self.mensaje = f"¡Comienza el Torneo! Ronda 1/3. Apuesta en juego: {self.torneo_apuesta} denares."
+        self.dibujar()
+
+    def luchar_ronda_torneo(self, estilo):
+        d = self.juego.datos
+        prob = 0.72 + (d["stats"]["fuerza"] + d["stats"]["agilidad"]) * 0.015 + (0.06 if estilo == "DEFENSIVO" else 0.0)
+        if random.random() < prob:
+            if self.torneo_ronda < 3:
+                self.torneo_ronda += 1
+                self.mensaje = f"¡Superas la ronda! Pasas a la Ronda {self.torneo_ronda}/3."
+            else:
+                premio = self.torneo_apuesta + 350
+                d["denares"] += premio; d["renombre"] += 25; d["torneo_ganado"] = True
+                self.torneo_ronda = 0; self.torneo_apuesta = 0
+                self.mensaje = f"¡CAMPEÓN DEL TORNEO! Ganas {premio} denares y +25 Fama."
+                self.anotar_registro(f"Ganas el Torneo Real (+{premio} den).")
+        else:
+            self.torneo_ronda = 0; self.torneo_apuesta = 0
+            self.mensaje = "Caes eliminado en la arena. ¡Inténtalo en el próximo torneo!"
+            self.anotar_registro("Eliminado en el Torneo de la Arena.")
+        self.dibujar()
+    def abrir_empresa(self, nombre_emp):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        emp = d.setdefault("empresas", {})
+        if lug["ciudad"] in emp:
+            self.mensaje = "Ya tienes una empresa en esta ciudad."; self.dibujar(); return
+        if d["denares"] >= 1500:
+            d["denares"] -= 1500; emp[lug["ciudad"]] = nombre_emp
+            self.mensaje = f"Abres {nombre_emp} en {lug['ciudad']} (+180 denares/semana)."
+            self.anotar_registro(f"Abres {nombre_emp} en {lug['ciudad']}.")
+        else: self.mensaje = "Necesitas 1.500 denares para abrir un taller."
+        self.dibujar()
+
+    def vender_empresa(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        emp = d.setdefault("empresas", {})
+        if lug["ciudad"] in emp:
+            nom = emp.pop(lug["ciudad"]); d["denares"] += 750
+            self.mensaje = f"Vendes {nom} por +750 denares."
+            self.anotar_registro(f"Vendes {nom} (+750 den).")
         self.dibujar()
 
     def nombrar_ministro(self):
         d = self.juego.datos
         if d["companeros"]:
             d["ministro"] = d["companeros"][0]
-            self.mensaje = f"Nombras a {d['ministro']} como Ministro de tu corte."
+            self.mensaje = f"{d['ministro']} asume como Ministro de tu Reino."
             self.anotar_registro(f"Nombras Ministro a {d['ministro']}.")
+        self.dibujar()
+
+    def reforzar_guarnicion_feudo(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        if self.juego.total_tropas() >= 5:
+            r = d.setdefault("roster", {})
+            for k in list(r.keys()):
+                quitar = min(r[k], 5)
+                r[k] -= quitar
+                if r[k] <= 0: del r[k]
+                break
+            lug["guarnicion"] = lug.get("guarnicion", 10) + 5
+            self.sincronizar_roster()
+            self.mensaje = f"Dejas +5 soldados de guarnición en {lug['ciudad']}."
+            self.anotar_registro(f"Refuerzas guarnición de {lug['ciudad']} (+5).")
+        else: self.mensaje = "Necesitas al menos 5 soldados en tu ejército."
         self.dibujar()
 
     def enviar_emisario(self):
         d = self.juego.datos
         if d["denares"] >= 250:
-            d["denares"] -= 250
-            d["derecho_gobernar"] = min(100, d.get("derecho_gobernar", 0) + 10)
-            self.mensaje = f"Tu emisario regresa con reconocimiento real (+10 Derecho a Gobernar -> {d['derecho_gobernar']}/100)."
+            d["denares"] -= 250; d["derecho_gobernar"] = min(100, d.get("derecho_gobernar", 0) + 10)
+            self.mensaje = f"Tu emisario negocia en las cortes (+10 Derecho a Gobernar -> {d['derecho_gobernar']}/100)."
             self.anotar_registro("Envías emisario (+10 Derecho a Gobernar).")
-        else: self.mensaje = "Necesitas 250 denares para enviar un emisario."
+        else: self.mensaje = "Necesitas 250 denares."
         self.dibujar()
 
-    def ascender(self):
-        d = self.juego.datos; esp = FACCIONES[self.juego.lugar_actual()["faccion"]]["tropa_esp"]
-        if d["tropas"]["reclutas"] > 0 and d["exp_tropas"] >= 25 and d["denares"] >= 25:
-            d["denares"] -= 25; d["exp_tropas"] -= 25; d["tropas"]["reclutas"] -= 1; d["tropas"][esp] += 1; self.mensaje = f"¡Recluta ascendido a {esp}!"
-            self.anotar_registro(f"Asciendes 1 recluta a {esp}.")
-        else: self.mensaje = "Necesitas 1 recluta, 25 EXP y 25 denares."
+    def fundar_reino_propio(self):
+        d = self.juego.datos
+        d["rango_politico"] = "Rey Independiente"
+        d["nombre_reino"] = f"Reino de {d['nombre']}"
+        d["derecho_gobernar"] = min(100, d.get("derecho_gobernar", 0) + 20)
+        self.mensaje = f"¡Has fundado el {d['nombre_reino']}! Ahora eres un soberano de Calradia."
+        self.anotar_registro(f"Fundas el {d['nombre_reino']}.")
         self.dibujar()
 
     def interaccion_companero(self, comp):
-        d = self.juego.datos; eq = d.setdefault("equipo_companeros", {}); nv = eq.get(comp, 0)
-        hist = HISTORIAS_COMPANEROS.get(comp, "Un leal compañero de armas."); costo = 150 * (nv + 1)
-        if nv < len(NIVELES_EQUIPO) - 1 and d["denares"] >= costo:
-            d["denares"] -= costo; eq[comp] = nv + 1
-            self.mensaje = f"{comp}: «{hist}»\n¡Equipo mejorado a {NIVELES_EQUIPO[nv+1]} por {costo} denares!"
-            self.anotar_registro(f"Mejoras equipo de {comp} a Nv.{nv+1}.")
-        else: self.mensaje = f"{comp} ({NIVELES_EQUIPO[nv]}): «{hist}» (Siguiente mejora: {costo} denares)."
+        d = self.juego.datos
+        nv = d.setdefault("equipo_companeros", {}).get(comp, 0)
+        historia = HISTORIAS_COMPANEROS.get(comp, "Un veterano curtido en los caminos de Calradia.")
+        costo = (nv + 1) * 250
+        if d["denares"] >= costo and nv < len(NIVELES_EQUIPO) - 1:
+            d["denares"] -= costo; d["equipo_companeros"][comp] = nv + 1
+            self.mensaje = f"{comp}: '{historia}'\nMejoras su equipo a {NIVELES_EQUIPO[nv + 1]} (-{costo} den)."
+            self.anotar_registro(f"Mejoras equipo de {comp} a {NIVELES_EQUIPO[nv + 1]}.")
+        else:
+            self.mensaje = f"{comp}: '{historia}'\nEquipo actual: {NIVELES_EQUIPO[min(nv, len(NIVELES_EQUIPO)-1)]}."
         self.dibujar()
 
     def subir_atr(self, atr):
         d = self.juego.datos
         if d.get("puntos_stat", 0) > 0:
-            d["puntos_stat"] -= 1; d["stats"][atr] += 1; self.mensaje = f"+1 a {atr.upper()}."
-            self.anotar_registro(f"Subes +1 a {atr.upper()}.")
+            d["stats"][atr] += 1; d["puntos_stat"] -= 1
+            self.mensaje = f"+1 en {atr.capitalize()}."
+            self.anotar_registro(f"Sube +1 {atr.capitalize()}.")
+        self.dibujar()
+
+    def jurar_vasallaje(self):
+        d, fac = self.juego.datos, self.juego.lugar_actual()["faccion"]
+        d["rango_politico"] = f"Vasallo de {fac}"; d["renombre"] += 20
+        self.mensaje = f"¡Has jurado vasallaje al {fac}!"
+        self.anotar_registro(f"Juras vasallaje al {fac}.")
         self.dibujar()
 
     def asediar(self):
         lug = self.juego.lugar_actual()
-        if self.juego.total_tropas() >= 25:
-            g = lug["guarnicion"]
-            ene = {"nombre": f"Guarnición {lug['ciudad']}", "inf": int(g*0.6), "arq": int(g*0.4), "cab": 0, "oro": 900, "renombre": 100, "exp": 350}
-            self.batalla_info = {"nombre": ene["nombre"], "ini_propios": self.juego.total_tropas(), "ini_enemigos": ene["inf"] + ene["arq"]}
-            self.juego.iniciar_batalla(ene, es_asedio=True)
-            self.mensaje = f"¡Asedio a {lug['ciudad']}!"
-            self.anotar_registro(f"Inicias el asedio a {lug['ciudad']}.")
-        else: self.mensaje = "Necesitas al menos 25 soldados para asediar una ciudad."
+        if self.juego.total_tropas() < 25:
+            self.mensaje = "Necesitas al menos 25 soldados para iniciar un asedio."; self.dibujar(); return
+        self.subvista = "ASEDIO_PREP"
+        self.mensaje = f"Sitias {lug['ciudad']}. Elige cómo asaltar sus murallas."
+        self.dibujar()
+
+    def ejecutar_asedio(self, metodo):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        ing = self.juego.skill_efectiva("ingenieria")
+        bajas_extra = 0
+        if metodo == "TORRE":
+            if d["denares"] < 150:
+                self.mensaje = "Necesitas 150 denares para construir la Torre de Asedio."; self.dibujar(); return
+            d["denares"] -= 150
+            bajas_extra = -max(1, ing)
+        elif metodo == "HAMBRE":
+            if d["comida"] < 15:
+                self.mensaje = "Necesitas al menos 15 raciones de comida para mantener el cerco."; self.dibujar(); return
+            d["comida"] -= 15
+            lug["guarnicion"] = max(4, lug.get("guarnicion", 12) // 2)
+        evs = self._avanzar_dia_completo()
+        ene = {"nombre": f"Guarnición de {lug['ciudad']}", "inf": max(6, lug.get("guarnicion", 12) + bajas_extra), "arq": 5, "cab": 0, "oro": 900, "renombre": 60, "exp": 260}
+        lug["dueno_jugador"] = True; lug["faccion"] = d.get("nombre_reino", "Reino de Calradia"); lug["guarnicion"] = 14
+        self.batalla_info = {"nombre": ene["nombre"], "ini_propios": self.juego.total_tropas(), "ini_enemigos": ene["inf"] + ene["arq"]}
+        self.juego.iniciar_batalla(ene)
+        self.subvista = "PRINCIPAL"
+        self.mensaje = f"¡Asalto ({metodo}) sobre {lug['ciudad']}! " + " ".join(evs)
+        self.anotar_registro(f"Asedias {lug['ciudad']} ({metodo}).")
         self.dibujar()
 
 if __name__ == "__main__":
