@@ -401,7 +401,7 @@ class WarbandApp(App):
             "ARMERO": ("ARMERO", f"ARMERO Y ESTABLO - {lug['ciudad'].upper()}"),
             "TORNEO": ("TORNEO", f"ARENA DE TORNEOS - {lug['ciudad'].upper()}"),
             "GREMIO": ("GREMIO", f"GREMIO Y TALLERES - {lug['ciudad'].upper()}"),
-            "REINO_PROPIO": ("REINO_PROPIO", f"CORTE REAL DE {(d.get("nombre_reino") or "TU REINO").upper()}"),
+            "REINO_PROPIO": ("REINO_PROPIO", f"CORTE REAL DE {(d.get('nombre_reino') or 'TU REINO').upper()}"),
             "ENCUENTRO": ("ENCUENTRO_MAPA", "ENCUENTRO EN LOS CAMINOS DE CALRADIA"),
             "ASEDIO_PREP": ("ASEDIO", f"PREPARANDO ASEDIO A {lug['ciudad'].upper()}"),
         }
@@ -467,12 +467,17 @@ class WarbandApp(App):
                 c.add_widget(self.btn("ASISTIR A FESTÍN REAL EN LA SALA (+Relación Lores)", (0.28, 0.20, 0.09, 1), self.asistir_festin_real, 45))
                 if self._asegurar_relaciones().get(lug["faccion"], 0) <= -15:
                     c.add_widget(self.btn("INFILTRARSE DISFRAZADO DE PEREGRINO (Ciudad Enemiga)", (0.36, 0.10, 0.10, 1), self.infiltrarse_ciudad, 45))
-                c.add_widget(self.btn(f"VISITAR A {dama.upper()} (Afecto: {rel_d})", (0.28, 0.18, 0.08, 1), self.cortejar_dama, 45))
+                ult_vis = d.setdefault("ultima_visita_dama", {}).get(dama, -99)
+                if d["dia"] - ult_vis >= 5:
+                    c.add_widget(self.btn(f"VISITAR A {dama.upper()} (Afecto: {rel_d}/100)", (0.28, 0.18, 0.08, 1), self.cortejar_dama, 45))
+                else:
+                    faltan = 5 - (d["dia"] - ult_vis)
+                    c.add_widget(self.lbl(f"{dama} recibirá visitas de nuevo en {faltan} día(s).", (0.75, 0.70, 0.62, 1), 12))
                 if d.get("poemas", 0) > 0:
                     c.add_widget(self.btn(f"RECITAR POEMA DE TROVADOR ({d['poemas']} disp. | +10 Afecto)", (0.22, 0.14, 0.28, 1), self.recitar_poema_dama, 45))
                 if d.get("torneo_ganado"):
                     c.add_widget(self.btn(f"DEDICAR VICTORIA DE TORNEO A {dama.upper()} (+15 Afecto)", (0.14, 0.25, 0.14, 1), self.dedicar_torneo_dama, 45))
-                if rel_d >= 25 and not d.get("conyuge"):
+                if rel_d >= 80 and not d.get("conyuge"):
                     c.add_widget(self.btn(f"CELEBRAR BODA REAL CON {dama.upper()} (+15 Derecho Gobernar)", (0.36, 0.12, 0.20, 1), lambda dm=dama: self.celebrar_boda(dm), 45))
                 elif d.get("conyuge"):
                     c.add_widget(self.btn("ORGANIZAR BANQUETE REAL (300 den | +Relación Reinos)", (0.28, 0.20, 0.09, 1), self.organizar_banquete, 45))
@@ -508,7 +513,7 @@ class WarbandApp(App):
             elif self.subvista == "REINO_PROPIO":
                 dg = d.get("derecho_gobernar", 0)
                 ministro = d.get("ministro", "Ninguno nombrado")
-                c.add_widget(self.lbl(f"CORTE REAL DE {(d.get("nombre_reino") or "CALRADIA LIBRE").upper()}\nDerecho a Gobernar: {dg}/100 | Ministro: {ministro}\nGuarnición en {lug['ciudad']}: {lug.get('guarnicion', 0)} soldados", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                c.add_widget(self.lbl(f"CORTE REAL DE {(d.get('nombre_reino') or 'CALRADIA LIBRE').upper()}\nDerecho a Gobernar: {dg}/100 | Ministro: {ministro}\nGuarnición en {lug['ciudad']}: {lug.get('guarnicion', 0)} soldados", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
                 if d["companeros"]:
                     c.add_widget(self.btn(f"NOMBRAR A {d['companeros'][0].upper()} COMO MINISTRO REAL", (0.17, 0.13, 0.09, 1), self.nombrar_ministro, 45))
                 if lug.get("dueno_jugador"):
@@ -618,9 +623,15 @@ class WarbandApp(App):
                 u_sel = self.unidad_mejorar
                 info_u = ARBOL_TROPAS.get(u_sel, {})
                 c.add_widget(self.lbl(f"ELIGE RAMA DE ASCENSO PARA {u_sel.upper()} ({info_u.get('costo', 20)} den + {info_u.get('exp', 20)} EXP):", (0.95, 0.85, 0.45, 1), 13, True, caja=True))
+                disp_u = roster.get(u_sel, 0)
+                c_u = max(1, info_u.get("costo", 20))
+                e_u = max(1, info_u.get("exp", 20))
+                max_pos = min(disp_u, d["denares"] // c_u, d.get("exp_tropas", 0) // e_u)
                 for dest in info_u.get("opciones", []):
                     cat_d = ARBOL_TROPAS.get(dest, {}).get("cat", "").upper()
-                    c.add_widget(self.btn(f"ASCENDER A {dest.upper()} [{cat_d}]", (0.14, 0.25, 0.14, 1), lambda o=u_sel, dst=dest: self.confirmar_ascenso(o, dst), 45))
+                    c.add_widget(self.btn(f"ASCENDER 1 -> {dest.upper()} [{cat_d}]", (0.14, 0.25, 0.14, 1), lambda o=u_sel, dst=dest: self.confirmar_ascenso(o, dst, 1), 44))
+                    if max_pos > 1:
+                        c.add_widget(self.btn(f"ASCENDER TODOS (x{max_pos}) -> {dest.upper()} ({max_pos*c_u}d | {max_pos*e_u}EXP)", (0.20, 0.34, 0.16, 1), lambda o=u_sel, dst=dest, n=max_pos: self.confirmar_ascenso(o, dst, n), 44))
                 c.add_widget(self.btn("CANCELAR MEJORA", (0.28, 0.10, 0.10, 1), lambda: self.seleccionar_mejora(None), 42))
             for u_nom, cant in roster.items():
                 info_u = ARBOL_TROPAS.get(u_nom, {"reino": "Calradia", "cat": "tropa", "costo": 0, "exp": 0, "opciones": []})
@@ -941,21 +952,23 @@ class WarbandApp(App):
         self.unidad_mejorar = unidad
         self.dibujar()
 
-    def confirmar_ascenso(self, origen, destino):
+    def confirmar_ascenso(self, origen, destino, cantidad=1):
         d = self.juego.datos
         roster = d.setdefault("roster", {})
         info_u = ARBOL_TROPAS.get(origen, {})
-        costo, exp_req = info_u.get("costo", 20), info_u.get("exp", 20)
-        if roster.get(origen, 0) > 0 and d["denares"] >= costo and d.get("exp_tropas", 0) >= exp_req:
+        c_u, e_u = info_u.get("costo", 20), info_u.get("exp", 20)
+        n = min(cantidad, roster.get(origen, 0))
+        costo, exp_req = c_u * n, e_u * n
+        if n > 0 and d["denares"] >= costo and d.get("exp_tropas", 0) >= exp_req:
             d["denares"] -= costo
             d["exp_tropas"] -= exp_req
-            roster[origen] -= 1
+            roster[origen] -= n
             if roster[origen] <= 0: del roster[origen]
-            roster[destino] = roster.get(destino, 0) + 1
+            roster[destino] = roster.get(destino, 0) + n
             self.unidad_mejorar = None
-            self.sincronizar_roster()
-            self.mensaje = f"¡{origen} asciende a {destino}!"
-            self.anotar_registro(f"Asciendes {origen} -> {destino}.")
+            self.recalcular_tropas_desde_roster()
+            self.mensaje = f"¡{origen} x{n} asciende a {destino}!"
+            self.anotar_registro(f"Asciendes {origen} x{n} -> {destino}.")
         else:
             self.mensaje = f"Necesitas {costo} denares y {exp_req} EXP."
         self.dibujar()
@@ -1061,6 +1074,63 @@ class WarbandApp(App):
             d["inventario"][prod] -= 1; d["denares"] += precio
             self.mensaje = f"Vendes {prod} por +{precio} denares."
             self.anotar_registro(f"Vendes {prod} (+{precio} den).")
+        self.dibujar()
+
+    def dormir_posada(self):
+        d = self.juego.datos
+        if d["denares"] < 25:
+            self.mensaje = "Necesitas 25 denares para alquilar una habitación."; self.dibujar(); return
+        d["denares"] -= 25; d["moral"] = min(100, d["moral"] + 3)
+        evs = self._avanzar_dia_completo()
+        her = d.setdefault("heridos_roster", {})
+        if her:
+            for hu in list(her.keys()):
+                c_h = min(her[hu], 2)
+                her[hu] -= c_h
+                if her[hu] <= 0: del her[hu]
+                d.setdefault("roster", {})[hu] = d["roster"].get(hu, 0) + c_h
+            self.recalcular_tropas_desde_roster()
+        self.mensaje = "Pasas la noche en la posada (+3 Moral). Taberna y mercado renovados. " + " ".join(evs)
+        self.anotar_registro("Duermes en la posada.")
+        self.dibujar()
+
+    def practica_arena(self):
+        d = self.juego.datos
+        gan = random.randint(15, 40)
+        d["denares"] += gan; d["exp_tropas"] = d.get("exp_tropas", 0) + 10
+        self.mensaje = f"¡Vences en las prácticas de combate de la Arena! Ganas +{gan} denares y +10 EXP."
+        self.anotar_registro(f"Prácticas en la Arena (+{gan} den).")
+        self.dibujar()
+
+    def asistir_festin_real(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        rels = self._asegurar_relaciones()
+        rels[lug["faccion"]] += 4; d["renombre"] += 8; d["moral"] = min(100, d["moral"] + 4)
+        self.mensaje = f"Asistes al Festín Real en {lug['ciudad']} (+4 Relación con {lug['faccion']}, +8 Fama)."
+        self.anotar_registro(f"Asistes al Festín Real de {lug['ciudad']}.")
+        self.dibujar()
+
+    def infiltrarse_ciudad(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        if random.random() < 0.65:
+            d["renombre"] += 10
+            self.mensaje = f"Te infiltras disfrazado de peregrino en {lug['ciudad']} sin ser descubierto (+10 Fama)."
+            self.anotar_registro(f"Infiltración exitosa en {lug['ciudad']}.")
+        else:
+            self.mensaje = f"¡Los guardias de {lug['ciudad']} descubren tu disfraz! Escapas abriéndote paso a bastonazos."
+            self.anotar_registro(f"Descubierto infiltrándote en {lug['ciudad']}.")
+        self.dibujar()
+
+    def licenciar_tropa(self):
+        d = self.juego.datos
+        r = d.setdefault("roster", {})
+        for u in list(r.keys()):
+            r[u] -= 1
+            if r[u] <= 0: del r[u]
+            self.recalcular_tropas_desde_roster()
+            self.mensaje = f"Licencias a 1 {u} del servicio."
+            self.anotar_registro(f"Licencias a 1 {u}.")
+            break
         self.dibujar()
 
     def ronda_taberna(self):
@@ -1199,8 +1269,9 @@ class WarbandApp(App):
         d, lug = self.juego.datos, self.juego.lugar_actual()
         dama = DAMAS_POR_CIUDAD.get(lug["ciudad"], "Lady Isolla")
         rels_d = d.setdefault("relaciones_damas", {})
-        rels_d[dama] = rels_d.get(dama, 0) + 5
-        self.mensaje = f"Conversas con {dama} en la corte (+5 Afecto -> {rels_d[dama]})."
+        rels_d[dama] = min(100, rels_d.get(dama, 0) + 5)
+        d.setdefault("ultima_visita_dama", {})[dama] = d["dia"]
+        self.mensaje = f"Conversas con {dama} en la corte (+5 Afecto -> {rels_d[dama]}/100)."
         self.anotar_registro(f"Cortejas a {dama} (+5 Afecto).")
         self.dibujar()
 
@@ -1210,7 +1281,7 @@ class WarbandApp(App):
         if d.get("poemas", 0) > 0:
             d["poemas"] -= 1
             rels_d = d.setdefault("relaciones_damas", {})
-            rels_d[dama] = rels_d.get(dama, 0) + 10
+            rels_d[dama] = min(100, rels_d.get(dama, 0) + 10)
             self.mensaje = f"Recitas un poema a {dama} (+10 Afecto -> {rels_d[dama]})."
             self.anotar_registro(f"Recitas poema a {dama}.")
         self.dibujar()
@@ -1220,7 +1291,7 @@ class WarbandApp(App):
         dama = DAMAS_POR_CIUDAD.get(lug["ciudad"], "Lady Isolla")
         d["torneo_ganado"] = False
         rels_d = d.setdefault("relaciones_damas", {})
-        rels_d[dama] = rels_d.get(dama, 0) + 15
+        rels_d[dama] = min(100, rels_d.get(dama, 0) + 15)
         self.mensaje = f"Dedicas tu victoria del torneo a {dama} (+15 Afecto -> {rels_d[dama]})."
         self.anotar_registro(f"Dedicas torneo a {dama}.")
         self.dibujar()
