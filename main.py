@@ -398,7 +398,7 @@ class WarbandApp(App):
             "ARMERO": ("ARMERO", f"ARMERO Y ESTABLO - {lug['ciudad'].upper()}"),
             "TORNEO": ("TORNEO", f"ARENA DE TORNEOS - {lug['ciudad'].upper()}"),
             "GREMIO": ("GREMIO", f"GREMIO Y TALLERES - {lug['ciudad'].upper()}"),
-            "REINO_PROPIO": ("REINO_PROPIO", f"CORTE REAL DE {d.get('nombre_reino', 'TU REINO').upper()}"),
+            "REINO_PROPIO": ("REINO_PROPIO", f"CORTE REAL DE {(d.get("nombre_reino") or "TU REINO").upper()}"),
             "ENCUENTRO": ("ENCUENTRO_MAPA", "ENCUENTRO EN LOS CAMINOS DE CALRADIA"),
             "ASEDIO_PREP": ("ASEDIO", f"PREPARANDO ASEDIO A {lug['ciudad'].upper()}"),
         }
@@ -505,7 +505,7 @@ class WarbandApp(App):
             elif self.subvista == "REINO_PROPIO":
                 dg = d.get("derecho_gobernar", 0)
                 ministro = d.get("ministro", "Ninguno nombrado")
-                c.add_widget(self.lbl(f"CORTE REAL DE {d.get('nombre_reino', 'CALRADIA LIBRE').upper()}\nDerecho a Gobernar: {dg}/100 | Ministro: {ministro}\nGuarnición en {lug['ciudad']}: {lug.get('guarnicion', 0)} soldados", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                c.add_widget(self.lbl(f"CORTE REAL DE {(d.get("nombre_reino") or "CALRADIA LIBRE").upper()}\nDerecho a Gobernar: {dg}/100 | Ministro: {ministro}\nGuarnición en {lug['ciudad']}: {lug.get('guarnicion', 0)} soldados", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
                 if d["companeros"]:
                     c.add_widget(self.btn(f"NOMBRAR A {d['companeros'][0].upper()} COMO MINISTRO REAL", (0.17, 0.13, 0.09, 1), self.nombrar_ministro, 45))
                 if lug.get("dueno_jugador"):
@@ -757,7 +757,8 @@ class WarbandApp(App):
                 "roster_ini": dict(self.sincronizar_roster())
             }
         try:
-            res = self.juego.resolver_turno_batalla(k)
+            mapa_k = {"MURO_ESCUDOS": "MURO", "FLANQUEO_COMANDANTE": "FLANQUEO", "DESCARGA_ARQUEROS": "ARQUEROS", "CARGA_CABALLERIA": "CABALLERIA"}
+            res = self.juego.resolver_turno_batalla(mapa_k.get(k, k))
             if isinstance(res, tuple):
                 terminada, res_txt = bool(res[0]), str(res[1])
             else:
@@ -901,13 +902,19 @@ class WarbandApp(App):
 
     def reclutar_1(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
+        clave_ald = f"{lug['aldea']}_{d['dia']}"
+        disp_dic = d.setdefault("aldeanos_aldea", {})
+        disp_a = disp_dic.get(clave_ald, 0)
+        if disp_a <= 0:
+            self.mensaje = f"No quedan más voluntarios en {lug['aldea']} hoy."; self.dibujar(); return
         if d["denares"] >= 10 and self.juego.total_tropas() + 1 <= self.juego.limite_tropas():
             d["denares"] -= 10
+            disp_dic[clave_ald] = disp_a - 1
             rec_nom = RECLUTA_POR_REINO.get(lug["faccion"], "Aldeano (Swadia)")
             r = d.setdefault("roster", {})
             r[rec_nom] = r.get(rec_nom, 0) + 1
             self.recalcular_tropas_desde_roster()
-            self.mensaje = f"Reclutas 1 {rec_nom} en {lug['aldea']}."
+            self.mensaje = f"Reclutas 1 {rec_nom} en {lug['aldea']} (quedan {disp_dic[clave_ald]})."
             self.anotar_registro(f"Reclutas 1 {rec_nom} en {lug['aldea']}.")
         else: self.mensaje = "Sin denares suficientes o límite alcanzado."
         self.dibujar()
@@ -1358,7 +1365,7 @@ class WarbandApp(App):
             lug["guarnicion"] = max(4, lug.get("guarnicion", 12) // 2)
         evs = self._avanzar_dia_completo()
         ene = {"nombre": f"Guarnición de {lug['ciudad']}", "inf": max(6, lug.get("guarnicion", 12) + bajas_extra), "arq": 5, "cab": 0, "oro": 900, "renombre": 60, "exp": 260}
-        lug["dueno_jugador"] = True; lug["faccion"] = d.get("nombre_reino", "Reino de Calradia"); lug["guarnicion"] = 14
+        lug["dueno_jugador"] = True; lug["faccion"] = (d.get("nombre_reino") or "Reino de Calradia"); lug["guarnicion"] = 14
         self.batalla_info = {"nombre": ene["nombre"], "ini_propios": self.juego.total_tropas(), "ini_enemigos": ene["inf"] + ene["arq"]}
         self.juego.iniciar_batalla(ene)
         self.subvista = "PRINCIPAL"
