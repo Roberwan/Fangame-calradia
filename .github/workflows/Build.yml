@@ -13,23 +13,25 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .buildozer
-          key: buildozer-${{ runner.os }}-v4
+          key: buildozer-${{ runner.os }}-v5
       - name: Compilar APK
         run: |
           set -e
           git config --global --add safe.directory '*'
           find /home /usr -path "*buildozer/targets/android.py" -exec sed -i 's/build-tools;{[^}]*}/build-tools;34.0.0/g' {} + 2>/dev/null || true
           python3 -m py_compile *.py
-          SDKM=$(find /github/home /home /usr -name "sdkmanager" 2>/dev/null | head -n 1)
-          [ -n "$SDKM" ] && yes | "$SDKM" --sdk_root=/github/home/.buildozer/android/platform/android-sdk "platforms;android-33" "build-tools;34.0.0" || true
-          buildozer -v android debug > build.log 2>&1 || (grep -i -E "error:|failed|exception|fatal|no such|not found" build.log | tail -n 35 && exit 1)
+          if ! buildozer -v android debug > build.log 2>&1; then
+            SDKM=$(find /github/home /home /usr -name "sdkmanager" 2>/dev/null | head -n 1)
+            [ -n "$SDKM" ] && yes | "$SDKM" --sdk_root=/github/home/.buildozer/android/platform/android-sdk "platforms;android-33" "build-tools;34.0.0" >/dev/null 2>&1 || true
+            buildozer -v android debug > build.log 2>&1 || (grep -i -E "error:|failed|exception|fatal|no such|not found" build.log | tail -n 35 && exit 1)
+          fi
           ls -la bin/*.apk
       - name: Guardar cache
         if: steps.cache-b.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .buildozer
-          key: buildozer-${{ runner.os }}-v4
+          key: buildozer-${{ runner.os }}-v5
       - name: Subir APK generado
         uses: actions/upload-artifact@v4
         with:
