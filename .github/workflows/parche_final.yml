@@ -6,50 +6,50 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write
     steps:
       - uses: actions/checkout@v4
-      - name: Parchear main.py y arbol_tropas.py
+      - name: Parchear main.py linea por linea
         run: |
-          python3 -c '
-          import re
-
+          python3 - << 'PYEOF'
           with open("main.py", "r", encoding="utf-8") as f:
-              txt = f.read()
+              lineas = f.readlines()
 
-          if "def recalcular_tropas_desde_roster" not in txt:
-              nuevo = """    def recalcular_tropas_desde_roster(self):
-                  d = self.juego.datos
-                  roster = d.setdefault("roster", {})
-                  nuevos = {"reclutas": 0, "infanteria": 0, "arqueros": 0, "caballeria": 0}
-                  for u, cant in list(roster.items()):
-                      if cant <= 0:
-                          del roster[u]; continue
-                      cat = ARBOL_TROPAS.get(u, {}).get("cat", "infanteria")
-                      nuevos[cat] = nuevos.get(cat, 0) + cant
-                  d["tropas"] = nuevos
-                  return roster
-
-              def sincronizar_roster(self):"""
-              txt = txt.replace("    def sincronizar_roster(self):", nuevo, 1)
-
-          txt = txt.replace("(Mayo / Mercenarios / Héroes)", "(Mercenarios / Héroes / Viajero)")
-          txt = re.sub(
-              r"if \"Mayo\" not in d\[\"companeros\"\]:\s*c\.add_widget\(self\.btn\([^\)]+\)\)",
-              "if \"Mayo\" not in d[\"companeros\"] and (semilla % 2 == 0):\n                    c.add_widget(self.btn(\"COMPAÑERO: MAYO (Coloso a Dos Manos | Gratis)\", (0.17, 0.13, 0.09, 1), lambda: self.contratar_comp(COMPANERO_MAYO), 44))",
-              txt
-          )
-          txt = txt.replace("Recluta Swadiano", "Aldeano (Swadia)")
-          txt = re.sub(r"(r\[rec_nom\]\s*=\s*r\.get\(rec_nom,\s*0\)\s*\+\s*1\s+)self\.sincronizar_roster\(\)", r"\1self.recalcular_tropas_desde_roster()", txt)
-          txt = re.sub(r"(r\[nom\]\s*=\s*r\.get\(nom,\s*0\)\s*\+\s*cant\s+)self\.sincronizar_roster\(\)", r"\1self.recalcular_tropas_desde_roster()", txt)
-          txt = re.sub(r"(r\[\"Espadachín Mercenario\"\]\s*=\s*r\.get\(\"Espadachín Mercenario\",\s*0\)\s*\+\s*reclutables\s+)self\.sincronizar_roster\(\)", r"\1self.recalcular_tropas_desde_roster()", txt)
-          txt = re.sub(r"(r\[\"Cazarrecompensas\"\]\s*=\s*r\.get\(\"Cazarrecompensas\",\s*0\)\s*\+\s*2\s+)self\.sincronizar_roster\(\)", r"\1self.recalcular_tropas_desde_roster()", txt)
+          salida = []
+          for i, linea in enumerate(lineas):
+              if "def sincronizar_roster(self):" in linea and not any("def recalcular_tropas_desde_roster" in l for l in lineas):
+                  salida.extend([
+                      "    def recalcular_tropas_desde_roster(self):\n",
+                      "        d = self.juego.datos\n",
+                      "        roster = d.setdefault('roster', {})\n",
+                      "        nuevos = {'reclutas': 0, 'infanteria': 0, 'arqueros': 0, 'caballeria': 0}\n",
+                      "        for u, cant in list(roster.items()):\n",
+                      "            if cant <= 0:\n",
+                      "                del roster[u]; continue\n",
+                      "            cat = ARBOL_TROPAS.get(u, {}).get('cat', 'infanteria')\n",
+                      "            nuevos[cat] = nuevos.get(cat, 0) + cant\n",
+                      "        d['tropas'] = nuevos\n",
+                      "        return roster\n\n"
+                  ])
+              if "(Mayo / Mercenarios / Héroes)" in linea:
+                  linea = linea.replace("(Mayo / Mercenarios / Héroes)", "(Mercenarios / Héroes / Viajero)")
+              if 'if "Mayo" not in d["companeros"]:' in linea:
+                  linea = linea.replace('if "Mayo" not in d["companeros"]:', 'if "Mayo" not in d["companeros"] and (semilla % 2 == 0):')
+              if "MAYO (Hermano de Armas" in linea:
+                  linea = '                    c.add_widget(self.btn("COMPAÑERO: MAYO (Coloso a Dos Manos | Gratis)", (0.17, 0.13, 0.09, 1), lambda: self.contratar_comp(COMPANERO_MAYO), 44))\n'
+              if "Recluta Swadiano" in linea:
+                  linea = linea.replace("Recluta Swadiano", "Aldeano (Swadia)")
+              if "self.sincronizar_roster()" in linea and i > 0:
+                  prev = lineas[i - 1]
+                  if any(k in prev for k in ("r[rec_nom]", "r[nom]", "Espadachín Mercenario", "Cazarrecompensas")):
+                      linea = linea.replace("self.sincronizar_roster()", "self.recalcular_tropas_desde_roster()")
+              salida.append(linea)
 
           with open("main.py", "w", encoding="utf-8") as f:
-              f.write(txt)
-          print("Parche aplicado correctamente.")
-          '
+              f.writelines(salida)
+          print("OK: main.py actualizado correctamente")
+          PYEOF
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add main.py
-          git diff --cached --quiet || (git commit -m "Parche automatico definitivo" && git push)
+          git commit -m "Aplicar parche definitivo en main.py"
+          git push
