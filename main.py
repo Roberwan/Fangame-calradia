@@ -1,4 +1,4 @@
-import os, sys, random
+import os, sys, random, json
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
@@ -87,7 +87,7 @@ class WarbandApp(App):
         self.title = "Calradia"
         self.juego = MundoWarband()
         os.makedirs(self.user_data_dir, exist_ok=True)
-        self.juego.archivo_guardado = os.path.join(self.user_data_dir, "partida_calradia.json")
+        self.ruta_guardado = os.path.join(self.user_data_dir, "partida_calradia.json")
         self.pestana = "MUNDO"
         self.subvista = "PRINCIPAL"
         self.reino_viaje = None
@@ -97,6 +97,28 @@ class WarbandApp(App):
         self.raiz = BoxLayout(orientation="vertical")
         self.mostrar_inicio()
         return self.raiz
+
+    def guardar_partida_real(self):
+        try:
+            os.makedirs(self.user_data_dir, exist_ok=True)
+            with open(self.ruta_guardado, "w", encoding="utf-8") as f:
+                json.dump(self.juego.datos, f, ensure_ascii=False, indent=2)
+            return True
+        except Exception:
+            return False
+
+    def cargar_partida_real(self):
+        try:
+            if not os.path.exists(self.ruta_guardado):
+                return False
+            with open(self.ruta_guardado, "r", encoding="utf-8") as f:
+                datos_leidos = json.load(f)
+            if isinstance(datos_leidos, dict) and datos_leidos.get("creado"):
+                self.juego.datos.update(datos_leidos)
+                return True
+            return False
+        except Exception:
+            return False
 
     def lbl(self, texto, color=(0.91, 0.86, 0.77, 1), sp=14, bold=False, halign="left", caja=False):
         cls = CajaPergamino if caja else Label
@@ -179,7 +201,7 @@ class WarbandApp(App):
         self.raiz.add_widget(barra)
     def entrar_juego(self):
         programar_notificacion_diaria_19h()
-        hay_partida = self.juego.cargar() and os.path.exists(self.juego.archivo_guardado)
+        hay_partida = self.cargar_partida_real()
         self.mostrar_selector_partida(hay_partida)
 
     def mostrar_selector_partida(self, hay_partida=True):
@@ -203,7 +225,6 @@ class WarbandApp(App):
             self.dibujar()
         def nueva():
             self.juego = MundoWarband()
-            self.juego.archivo_guardado = os.path.join(self.user_data_dir, "partida_calradia.json")
             self.mostrar_creacion()
         if hay_partida:
             box.add_widget(self.btn("CONTINUAR ÚLTIMA PARTIDA", (0.14, 0.25, 0.14, 1), continuar, 54))
@@ -239,7 +260,7 @@ class WarbandApp(App):
         def ok():
             self.juego.aplicar_creacion(ent.text, spinners[0].text, spinners[1].text, spinners[2].text, spinners[3].text)
             self.juego.datos["creado"] = True
-            self.juego.guardar()
+            self.guardar_partida_real()
             self.dibujar()
         c.add_widget(self.btn("COMENZAR AVENTURA EN CALRADIA", (0.14, 0.25, 0.14, 1), ok, 52))
         sc.add_widget(c)
@@ -290,7 +311,7 @@ class WarbandApp(App):
                 c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))
                 for idx, ciu in enumerate(d["mundo"]):
                     if ciu["faccion"] == self.reino_viaje:
-                        c.add_widget(self.btn(f"Marcha a {ciu['ciudad']} (Aldea: {ciu['aldea']})", (0.14, 0.25, 0.14, 1), lambda i=idx: self.viajar_a(i), 44))
+                        c.add_widget(self.btn(f"Marcha a {ciu['ciudad']} ({ciu['aldea']})", (0.14, 0.25, 0.14, 1), lambda i=idx: self.viajar_a(i), 44))
 
             elif self.subvista == "CASTILLO":
                 lord = LORES_POR_CIUDAD.get(lug["ciudad"], FACCIONES.get(lug["faccion"], {}).get("rey", "El Gobernador"))
@@ -322,7 +343,7 @@ class WarbandApp(App):
                         c.add_widget(self.btn(f"Vender 1 de {prod} (+{precio} den)", (0.29, 0.22, 0.10, 1), lambda p=prod, pr=precio: self.vender_prod(p, pr), 42))
                 c.add_widget(self.btn("SALIR DEL MERCADO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
             elif d.get("en_aldea"):
-                c.add_widget(self.lbl(f"ALDEA DE {lug['aldea'].upper()} ({lug['faccion']})\nEstado: Próspera", (0.79, 0.63, 0.31, 1), 13, True))
+                c.add_widget(self.lbl(f"{lug['aldea'].upper()} ({lug['faccion']})\nEstado: Próspera", (0.79, 0.63, 0.31, 1), 13, True))
                 c.add_widget(self.btn("RECLUTAR VOLUNTARIOS (10 den/u)", (0.14, 0.25, 0.14, 1), self.reclutar_1, 45))
                 c.add_widget(self.btn("SAQUEAR Y QUEMAR ALDEA", (0.36, 0.10, 0.10, 1), self.saquear_aldea, 45))
                 c.add_widget(self.btn(f"VOLVER A {lug['ciudad'].upper()}", (0.17, 0.13, 0.09, 1), self.alternar_aldea, 45))
@@ -332,7 +353,7 @@ class WarbandApp(App):
                 c.add_widget(self.btn("PATRULLAR ALREDEDORES", (0.36, 0.10, 0.10, 1), self.patrullar, 45))
                 c.add_widget(self.btn("VIAJAR (ELEGIR REINO / CIUDAD / ALDEA)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 45))
                 c.add_widget(self.btn("ENTRAR AL CASTILLO (Lores / Misiones)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("CASTILLO"), 45))
-                c.add_widget(self.btn(f"IR A ALDEA DE {lug['aldea'].upper()} (Reclutar / Saquear)", (0.14, 0.25, 0.14, 1), self.alternar_aldea, 45))
+                c.add_widget(self.btn(f"IR A {lug['aldea'].upper()} (Reclutar / Saquear)", (0.14, 0.25, 0.14, 1), self.alternar_aldea, 45))
                 c.add_widget(self.btn("ENTRAR A LA TABERNA (Héroes / Rescates / Ronda)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("TABERNA"), 45))
                 c.add_widget(self.btn(f"MERCADO ({lug['barato']} / {lug['caro']})", (0.28, 0.20, 0.09, 1), lambda: self.ir_subvista("MERCADO"), 45))
                 c.add_widget(self.btn("COMPRAR COMIDA (+15 = 20 denares)", (0.14, 0.25, 0.14, 1), self.comida, 45))
@@ -356,15 +377,16 @@ class WarbandApp(App):
         elif self.pestana == "NOTAS":
             feudos = [ciu["ciudad"] for ciu in d["mundo"] if ciu.get("dueno_jugador")]
             saq = d.get("aldeas_saqueadas", [])
-            rutas = "\n".join([f"• {ciu['ciudad']} ({ciu['faccion']}) -> Aldea de {ciu['aldea']}" for ciu in d["mundo"]])
+            rutas = "\n".join([f"• {ciu['ciudad']} ({ciu['faccion']}) -> {ciu['aldea']}" for ciu in d["mundo"]])
             c.add_widget(self.lbl(f"RELACIONES CON LOS 6 REINOS:\n• Reino de Swadia: +0 (Neutral)\n• Reino de los Nords: +0 (Neutral)\n• Reino de Vaegir: +0 (Neutral)\n• Reino de Rhodok: +0 (Neutral)\n• Kanato Khergit: +0 (Neutral)\n• Sultanato Sarraní: +0 (Neutral)\n\nTUS FEUDOS:\n{', '.join(feudos) if feudos else 'Ninguno'}\n\nALDEAS SAQUEADAS:\n{', '.join(saq) if saq else 'Ninguna'}\n\nCALRADIA:\n{rutas}", sp=13, caja=True))
 
         sc.add_widget(c)
         self.raiz.add_widget(sc)
 
-        nav = BoxLayout(size_hint_y=None, height="46dp", spacing=3, padding=(2, 2))
-        for et, cl in [("MUNDO","MUNDO"), ("EJÉRCITO","EJERCITO"), ("HÉROE","HEROE"), ("NOTAS","NOTAS"), ("GUARDAR","GUARDAR")]:
-            b = BotonMedieval(text=et, bg=(0.14, 0.25, 0.14, 1) if self.pestana==cl else (0.15, 0.11, 0.08, 1), font_size="11sp")
+        nav = BoxLayout(size_hint_y=None, height="46dp", spacing=2, padding=(2, 2))
+        for et, cl in [("MUNDO","MUNDO"), ("EJÉRCITO","EJERCITO"), ("HÉROE","HEROE"), ("NOTAS","NOTAS"), ("GUARDAR","GUARDAR"), ("SALIR","SALIR")]:
+            bg_b = (0.36, 0.10, 0.10, 1) if cl == "SALIR" else ((0.14, 0.25, 0.14, 1) if self.pestana == cl else (0.15, 0.11, 0.08, 1))
+            b = BotonMedieval(text=et, bg=bg_b, font_size="10sp")
             b.bind(on_release=lambda inst, k=cl: self.nav_click(k))
             nav.add_widget(b)
         self.raiz.add_widget(nav)
@@ -375,13 +397,21 @@ class WarbandApp(App):
         self.reino_viaje = rk; self.subvista = "VIAJAR_CIUDAD"; self.dibujar()
 
     def nav_click(self, k):
-        if k == "GUARDAR": self.juego.guardar(); self.mensaje = "Partida guardada correctamente."
-        else: self.pestana = k; self.subvista = "PRINCIPAL"
-        self.dibujar()
+        if k == "GUARDAR":
+            ok = self.guardar_partida_real()
+            self.mensaje = "Partida guardada correctamente." if ok else "Error al guardar la partida."
+            self.dibujar()
+        elif k == "SALIR":
+            self.guardar_partida_real()
+            self.pestana = "MUNDO"
+            self.subvista = "PRINCIPAL"
+            self.mostrar_inicio()
+        else:
+            self.pestana = k; self.subvista = "PRINCIPAL"; self.dibujar()
 
     def alternar_aldea(self):
         self.juego.datos["en_aldea"] = not self.juego.datos.get("en_aldea", False)
-        self.mensaje = f"Entras en {'la aldea de ' + self.juego.lugar_actual()['aldea'] if self.juego.datos['en_aldea'] else self.juego.lugar_actual()['ciudad']}."
+        self.mensaje = f"Entras en {self.juego.lugar_actual()['aldea'] if self.juego.datos['en_aldea'] else self.juego.lugar_actual()['ciudad']}."
         self.dibujar()
 
     def orden_batalla(self, k):
