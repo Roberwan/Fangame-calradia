@@ -109,6 +109,93 @@ if ini_ob != -1 and fin_ob != -1:
 '''
     txt = txt[:ini_ob] + nuevo_ob + txt[fin_ob:]
 
+# 8. Las 10 mecanicas clasicas extra de Warband
+if "def practica_arena(self):" not in txt:
+    txt = txt.replace(
+        'c.add_widget(self.btn("INSCRIBIRSE Y APOSTAR 100 DENARES POR TI", (0.14, 0.25, 0.14, 1), lambda: self.iniciar_torneo(100), 45))',
+        'c.add_widget(self.btn("PRÁCTICAS DE COMBATE EN LA ARENA (Gratis | +15-40 den)", (0.17, 0.13, 0.09, 1), self.practica_arena, 45))\n                    c.add_widget(self.btn("INSCRIBIRSE Y APOSTAR 100 DENARES POR TI", (0.14, 0.25, 0.14, 1), lambda: self.iniciar_torneo(100), 45))'
+    )
+    txt = txt.replace(
+        'c.add_widget(self.btn("CAMPO DE ENTRENAMIENTO (Prácticas de Combate | +EXP)", (0.14, 0.25, 0.14, 1), self.campo_entrenamiento, 44))',
+        'c.add_widget(self.btn("CAMPO DE ENTRENAMIENTO (Prácticas de Combate | +EXP)", (0.14, 0.25, 0.14, 1), self.campo_entrenamiento, 44))\n                c.add_widget(self.btn("ACAMPAR Y LEER LIBROS (Descanso y Estudio | +Moral)", (0.18, 0.20, 0.28, 1), self.acampar_leer, 44))'
+    )
+    txt = txt.replace(
+        '("Asaltar y saquear la caravana (+380 den | -20 Relación)", "ASALTAR")',
+        '("Exigir peaje de paso (+85 den | -5 Relación)", "PEAJE"), ("Asaltar y saquear la caravana (+380 den | -20 Relación)", "ASALTAR")'
+    )
+    txt = txt.replace(
+        'elif act == "ASALTAR":',
+        'elif act == "PEAJE":\n            d["denares"] += 85; rels[fac] -= 5; d["honor"] = d.get("honor", 0) - 1\n            self.mensaje = f"Exiges un peaje de paso a la caravana de {fac} (+85 denares, -5 Relación)."\n            self.anotar_registro(f"Cobras peaje a caravana de {fac} (+85 den).")\n        elif act == "ASALTAR":'
+    )
+    txt = txt.replace(
+        'c.add_widget(self.btn("ENTRAR A LA MAZMORRA (Rescatar Lores Prisioneros)", (0.18, 0.20, 0.28, 1), lambda: self.ir_subvista("MAZMORRA"), 45))',
+        'c.add_widget(self.btn("ENTRAR A LA MAZMORRA (Rescatar Lores Prisioneros)", (0.18, 0.20, 0.28, 1), lambda: self.ir_subvista("MAZMORRA"), 45))\n                c.add_widget(self.btn("ASISTIR A FESTÍN REAL EN LA SALA (+Relación Lores)", (0.28, 0.20, 0.09, 1), self.asistir_festin_real, 45))\n                if self._asegurar_relaciones().get(lug["faccion"], 0) <= -15:\n                    c.add_widget(self.btn("INFILTRARSE DISFRAZADO DE PEREGRINO (Ciudad Enemiga)", (0.36, 0.10, 0.10, 1), self.infiltrarse_ciudad, 45))'
+    )
+    txt = txt.replace(
+        'if d["companeros"]:\n                c.add_widget(self.btn(f"ENVIAR A {d[\'companeros\'][0].upper()} A DIFUNDIR TU NOMBRE (+5 Derecho Gobernar)", (0.18, 0.20, 0.30, 1), self.enviar_companero_derecho, 44))',
+        'if d["companeros"]:\n                c.add_widget(self.btn(f"ENVIAR A {d[\'companeros\'][0].upper()} A DIFUNDIR TU NOMBRE (+5 Derecho Gobernar)", (0.18, 0.20, 0.30, 1), self.enviar_companero_derecho, 44))\n            if self.juego.total_tropas() > 1:\n                c.add_widget(self.btn("LICENCIAR 1 SOLDADO DEL EJÉRCITO (Reducir Paga/Comida)", (0.28, 0.10, 0.10, 1), self.licenciar_tropa, 44))'
+    )
+    txt = txt.replace(
+        '        if d.get("tropas", {}).get("reclutas", 0) > 0:',
+        '        if len(d.get("companeros", [])) >= 2 and random.random() < 0.18:\n            c1, c2 = random.sample(d["companeros"], 2)\n            if c1 != "Mayo" and c2 != "Mayo":\n                evs.append(f"Discusión en la marcha entre {c1} y {c2}; medias para mantener la disciplina.")\n        if d.get("tropas", {}).get("reclutas", 0) > 0:'
+    )
+    txt = txt.replace(
+        '        elif tot < 12:\n            ene = {"nombre": "Saqueadores Solitarios", "inf": random.randint(3, 5), "arq": random.randint(0, 1), "cab": 0, "oro": 65, "renombre": 8, "exp": 35}',
+        '        elif tot < 12:\n            ene = random.choice([{"nombre": "Saqueadores Solitarios", "inf": random.randint(3, 5), "arq": random.randint(0, 1), "cab": 0, "oro": 65, "renombre": 8, "exp": 35}, {"nombre": "Desertores Swadianos", "inf": 4, "arq": 2, "cab": 1, "oro": 110, "renombre": 12, "exp": 55}])'
+    )
+
+    metodos_10 = '''    def practica_arena(self):
+        d = self.juego.datos
+        gan = random.randint(15, 40)
+        d["denares"] += gan; d["exp_tropas"] = d.get("exp_tropas", 0) + 10
+        self.mensaje = f"¡Vences en las prácticas de combate de la Arena! Ganas +{gan} denares y +10 EXP."
+        self.anotar_registro(f"Prácticas en la Arena (+{gan} den).")
+        self.dibujar()
+
+    def acampar_leer(self):
+        d = self.juego.datos
+        evs = self._avanzar_dia_completo()
+        d["moral"] = min(100, d["moral"] + 5)
+        libros = len(d.get("libros_leidos", []))
+        bonus_l = f" Repasas tus {libros} libro(s) en la tienda." if libros > 0 else ""
+        self.mensaje = f"Montas campamento y descansas (+5 Moral).{bonus_l} " + " ".join(evs)
+        self.anotar_registro("Acampas y descansas con tu grupo (+5 Moral).")
+        self.dibujar()
+
+    def asistir_festin_real(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        rels = self._asegurar_relaciones()
+        rels[lug["faccion"]] += 4; d["renombre"] += 8; d["moral"] = min(100, d["moral"] + 4)
+        self.mensaje = f"Asistes al Festín Real en {lug['ciudad']} (+4 Relación con {lug['faccion']}, +8 Fama)."
+        self.anotar_registro(f"Asistes al Festín Real de {lug['ciudad']}.")
+        self.dibujar()
+
+    def infiltrarse_ciudad(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        if random.random() < 0.65:
+            d["renombre"] += 10
+            self.mensaje = f"Te infiltras disfrazado de peregrino en {lug['ciudad']} sin ser descubierto (+10 Fama)."
+            self.anotar_registro(f"Infiltración exitosa en {lug['ciudad']}.")
+        else:
+            self.mensaje = f"¡Los guardias de {lug['ciudad']} descubren tu disfraz! Escapas abriéndote paso a bastonazos."
+            self.anotar_registro(f"Descubierto infiltrándote en {lug['ciudad']}.")
+        self.dibujar()
+
+    def licenciar_tropa(self):
+        d = self.juego.datos
+        r = d.setdefault("roster", {})
+        for u in list(r.keys()):
+            r[u] -= 1
+            if r[u] <= 0: del r[u]
+            self.recalcular_tropas_desde_roster()
+            self.mensaje = f"Licencias a 1 {u} del servicio."
+            self.anotar_registro(f"Licencias a 1 {u}.")
+            break
+        self.dibujar()
+
+    def dormir_posada(self):'''
+    txt = txt.replace("    def dormir_posada(self):", metodos_10, 1)
+
 with open("main.py", "w", encoding="utf-8") as f:
     f.write(txt)
-print("Parche aplicado con exito.")
+print("Gran actualizacion completa aplicada con exito.")
