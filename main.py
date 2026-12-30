@@ -461,6 +461,9 @@ class WarbandApp(App):
                 if d.get("rango_politico") == f"Vasallo de {lug['faccion']}":
                     c.add_widget(self.btn("UNIRSE A CAMPAÑA DEL MARISCAL (+Fama y Botín)", (0.36, 0.12, 0.12, 1), self.campana_mariscal, 45))
                 c.add_widget(self.btn("ENTRAR A LA MAZMORRA (Rescatar Lores Prisioneros)", (0.18, 0.20, 0.28, 1), lambda: self.ir_subvista("MAZMORRA"), 45))
+                c.add_widget(self.btn("ASISTIR A FESTÍN REAL EN LA SALA (+Relación Lores)", (0.28, 0.20, 0.09, 1), self.asistir_festin_real, 45))
+                if self._asegurar_relaciones().get(lug["faccion"], 0) <= -15:
+                    c.add_widget(self.btn("INFILTRARSE DISFRAZADO DE PEREGRINO (Ciudad Enemiga)", (0.36, 0.10, 0.10, 1), self.infiltrarse_ciudad, 45))
                 c.add_widget(self.btn(f"VISITAR A {dama.upper()} (Afecto: {rel_d})", (0.28, 0.18, 0.08, 1), self.cortejar_dama, 45))
                 if d.get("poemas", 0) > 0:
                     c.add_widget(self.btn(f"RECITAR POEMA DE TROVADOR ({d['poemas']} disp. | +10 Afecto)", (0.22, 0.14, 0.28, 1), self.recitar_poema_dama, 45))
@@ -482,6 +485,7 @@ class WarbandApp(App):
             elif self.subvista == "TORNEO":
                 c.add_widget(self.lbl(f"ARENA DE {lug['ciudad'].upper()} - Ronda {self.torneo_ronda}/3\nApuesta acumulada: {self.torneo_apuesta} denares", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
                 if self.torneo_ronda == 0:
+                    c.add_widget(self.btn("PRÁCTICAS DE COMBATE EN LA ARENA (Gratis | +15-40 den)", (0.17, 0.13, 0.09, 1), self.practica_arena, 45))
                     c.add_widget(self.btn("INSCRIBIRSE Y APOSTAR 100 DENARES POR TI", (0.14, 0.25, 0.14, 1), lambda: self.iniciar_torneo(100), 45))
                     c.add_widget(self.btn("INSCRIBIRSE Y APOSTAR 300 DENARES POR TI", (0.28, 0.20, 0.09, 1), lambda: self.iniciar_torneo(300), 45))
                 else:
@@ -619,6 +623,8 @@ class WarbandApp(App):
                 c.add_widget(self.btn(f"RECLUTAR PRISIONEROS A TUS FILAS ({d['prisioneros']} disp. | -5 Moral)", (0.28, 0.20, 0.09, 1), self.reclutar_prisioneros, 44))
             if d["companeros"]:
                 c.add_widget(self.btn(f"ENVIAR A {d['companeros'][0].upper()} A DIFUNDIR TU NOMBRE (+5 Derecho Gobernar)", (0.18, 0.20, 0.30, 1), self.enviar_companero_derecho, 44))
+            if self.juego.total_tropas() > 1:
+                c.add_widget(self.btn("LICENCIAR 1 SOLDADO DEL EJÉRCITO (Reducir Paga/Comida)", (0.28, 0.10, 0.10, 1), self.licenciar_tropa, 44))
             c.add_widget(self.lbl(f"COMPAÑEROS ({len(d['companeros'])}/17) - Toca para ver armas, habilidad o mejorar:", (0.79, 0.63, 0.31, 1), 13, True))
             for comp in d["companeros"]:
                 nv = d.setdefault("equipo_companeros", {}).get(comp, 0)
@@ -688,6 +694,10 @@ class WarbandApp(App):
                 curados.append(f"{hu} x{c_h}")
             self.recalcular_tropas_desde_roster()
             evs.append("Heridos recuperados: " + ", ".join(curados) + ".")
+        if len(d.get("companeros", [])) >= 2 and random.random() < 0.18:
+            c1, c2 = random.sample(d["companeros"], 2)
+            if c1 != "Mayo" and c2 != "Mayo":
+                evs.append(f"Discusión en la marcha entre {c1} y {c2}; medias para mantener la disciplina.")
         if d.get("tropas", {}).get("reclutas", 0) > 0:
             d["exp_tropas"] = d.get("exp_tropas", 0) + inst
             evs.append(f"Instrucción nocturna: +{inst} EXP de tropa.")
@@ -804,7 +814,7 @@ class WarbandApp(App):
         if random.random() < 0.25 and tot >= 10:
             ene = {"nombre": "Guarida Secreta de Bandidos", "inf": 8, "arq": 5, "cab": 2, "oro": 420, "renombre": 30, "exp": 140}
         elif tot < 12:
-            ene = {"nombre": "Saqueadores Solitarios", "inf": random.randint(3, 5), "arq": random.randint(0, 1), "cab": 0, "oro": 65, "renombre": 8, "exp": 35}
+            ene = random.choice([{"nombre": "Saqueadores Solitarios", "inf": random.randint(3, 5), "arq": random.randint(0, 1), "cab": 0, "oro": 65, "renombre": 8, "exp": 35}, {"nombre": "Desertores Swadianos", "inf": 4, "arq": 2, "cab": 1, "oro": 110, "renombre": 12, "exp": 55}])
         else:
             pool = ENEMIGOS_BASE[:3] if tot < 24 else ENEMIGOS_BASE
             ene = random.choice(pool)
@@ -824,7 +834,7 @@ class WarbandApp(App):
             self.encuentro_actual = {
                 "tipo": "CARAVANA", "faccion": fac,
                 "desc": f"En el camino hacia {ciu} te cruzas con una Caravana Comercial de {fac}.",
-                "opciones": [("Escoltar caravana hasta la ciudad (+140 den | +4 Relación)", "ESCOLTAR"), ("Asaltar y saquear la caravana (+380 den | -20 Relación)", "ASALTAR"), ("Dejar pasar en paz", "PASAR")]
+                "opciones": [("Escoltar caravana hasta la ciudad (+140 den | +4 Relación)", "ESCOLTAR"), ("Exigir peaje de paso (+85 den | -5 Relación)", "PEAJE"), ("Asaltar y saquear la caravana (+380 den | -20 Relación)", "ASALTAR"), ("Dejar pasar en paz", "PASAR")]
             }
             self.subvista = "ENCUENTRO"
         elif azar < 0.42:
@@ -856,6 +866,10 @@ class WarbandApp(App):
             d["denares"] += 140; rels[fac] += 4; d["renombre"] += 6
             self.mensaje = f"Escoltas la caravana de {fac} (+140 denares, +4 Relación)."
             self.anotar_registro(f"Escoltas caravana de {fac} (+140 den).")
+        elif act == "PEAJE":
+            d["denares"] += 85; rels[fac] -= 5; d["honor"] = d.get("honor", 0) - 1
+            self.mensaje = f"Exiges un peaje de paso a la caravana de {fac} (+85 denares, -5 Relación)."
+            self.anotar_registro(f"Cobras peaje a caravana de {fac} (+85 den).")
         elif act == "ASALTAR":
             d["denares"] += 380; rels[fac] -= 20; d["honor"] = d.get("honor", 0) - 4
             self.mensaje = f"¡Saqueas la caravana de {fac}! (+380 denares, -20 Relación, -4 Honor)."
