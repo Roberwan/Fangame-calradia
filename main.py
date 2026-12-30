@@ -373,6 +373,7 @@ class WarbandApp(App):
                 cands = [idx for idx, ciu in enumerate(self.juego.datos["mundo"]) if ciu["faccion"] == reino_el]
                 if cands:
                     self.juego.datos["ciudad_id"] = random.choice(cands)
+            self.juego.datos["en_aldea"] = False
             self.juego.datos["creado"] = True
             self.sincronizar_roster()
             self.anotar_registro(f"Comienzas tu aventura como {ent.text.strip() or 'Héroe'} en {self.juego.lugar_actual()['ciudad']}.")
@@ -383,6 +384,8 @@ class WarbandApp(App):
         self.raiz.add_widget(sc)
     def dibujar(self):
         self.raiz.clear_widgets()
+        if self.juego.datos.get("ciudad_id", 0) >= len(self.juego.datos.get("mundo", [])):
+            self.juego.datos["ciudad_id"] = 0
         self.sincronizar_roster()
         d, lug = self.juego.datos, self.juego.lugar_actual()
         sitio = lug["aldea"] if d.get("en_aldea") else lug["ciudad"]
