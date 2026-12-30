@@ -348,11 +348,16 @@ class WarbandApp(App):
                         foreground_color=(0.95, 0.90, 0.67, 1), cursor_color=(0.79, 0.63, 0.31, 1),
                         font_size="15sp", padding=(12, 10), size_hint_y=None, height="44dp")
         c.add_widget(ent)
+        REINOS_INICIO = {
+            "Reino de Swadia": {}, "Reino de los Nords": {}, "Reino de Vaegir": {},
+            "Reino de Rhodok": {}, "Kanato Khergit": {}, "Sultanato Sarraní": {}
+        }
         preguntas = [
             ("1. Tu padre fue:", CREACION_PADRE),
             ("2. Tu infancia transcurrió como:", CREACION_INFANCIA),
             ("3. De joven trabajaste como:", CREACION_JUVENTUD),
-            ("4. Tu motivo para venir a Calradia:", CREACION_MOTIVO)
+            ("4. Tu motivo para venir a Calradia:", CREACION_MOTIVO),
+            ("5. Reino donde desembarcas:", REINOS_INICIO)
         ]
         spinners = []
         for tit, dic in preguntas:
@@ -363,6 +368,11 @@ class WarbandApp(App):
             c.add_widget(sp); spinners.append(sp)
         def ok():
             self.juego.aplicar_creacion(ent.text, spinners[0].text, spinners[1].text, spinners[2].text, spinners[3].text)
+            if len(spinners) > 4:
+                reino_el = spinners[4].text
+                cands = [idx for idx, ciu in enumerate(self.juego.datos["mundo"]) if ciu["faccion"] == reino_el]
+                if cands:
+                    self.juego.datos["ciudad_id"] = random.choice(cands)
             self.juego.datos["creado"] = True
             self.sincronizar_roster()
             self.anotar_registro(f"Comienzas tu aventura como {ent.text.strip() or 'Héroe'} en {self.juego.lugar_actual()['ciudad']}.")
@@ -581,7 +591,10 @@ class WarbandApp(App):
         elif self.pestana == "EJERCITO":
             roster = self.sincronizar_roster()
             exp_t = d.get("exp_tropas", 0)
-            c.add_widget(self.lbl(f"EJÉRCITO ({self.juego.total_tropas()}/{self.juego.limite_tropas()}) | EXP Tropa: {exp_t} | Prisioneros: {d.get('prisioneros', 0)}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+            her_dic = d.get("heridos_roster", {})
+            her_tot = sum(her_dic.values())
+            det_her = ", ".join(f"{k} x{v}" for k, v in her_dic.items()) if her_dic else "Ninguno"
+            c.add_widget(self.lbl(f"EJÉRCITO ({self.juego.total_tropas()}/{self.juego.limite_tropas()}) | Heridos ({her_tot}): {det_her}\nEXP Tropa: {exp_t} | Prisioneros: {d.get('prisioneros', 0)}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
             if self.unidad_mejorar and self.unidad_mejorar in roster:
                 u_sel = self.unidad_mejorar
                 info_u = ARBOL_TROPAS.get(u_sel, {})
@@ -664,6 +677,17 @@ class WarbandApp(App):
         evs = self.juego.avanzar_dia()
         inst = d.get("stats", {}).get("inteligencia", 5) + self.juego.skill_efectiva("liderazgo") * 2
         if "Lezalit" in d.get("companeros", []): inst += 5
+        her = d.setdefault("heridos_roster", {})
+        if her:
+            curados = []
+            for hu in list(her.keys()):
+                c_h = min(her[hu], 2)
+                her[hu] -= c_h
+                if her[hu] <= 0: del her[hu]
+                d.setdefault("roster", {})[hu] = d["roster"].get(hu, 0) + c_h
+                curados.append(f"{hu} x{c_h}")
+            self.recalcular_tropas_desde_roster()
+            evs.append("Heridos recuperados: " + ", ".join(curados) + ".")
         if d.get("tropas", {}).get("reclutas", 0) > 0:
             d["exp_tropas"] = d.get("exp_tropas", 0) + inst
             evs.append(f"Instrucción nocturna: +{inst} EXP de tropa.")
@@ -717,31 +741,56 @@ class WarbandApp(App):
         if b and not self.batalla_info:
             ene = b["enemigo"]
             self.batalla_info = {
-                "nombre": ene["nombre"],
+                "nombre": ene.get("nombre", "Enemigo"),
                 "ini_propios": self.juego.total_tropas(),
-                "ini_enemigos": ene["inf"] + ene["arq"] + ene["cab"]
+                "ini_enemigos": ene.get("inf", 0) + ene.get("arq", 0) + ene.get("cab", 0),
+                "roster_ini": dict(self.sincronizar_roster())
             }
-        terminada, res_txt = self.juego.resolver_turno_batalla(k)
-        termino_real = terminada or (not d.get("batalla"))
-        if termino_real and self.batalla_info:
-            self.sincronizar_roster()
+        try:
+            res = self.juego.resolver_turno_batalla(k)
+            if isinstance(res, tuple):
+                terminada, res_txt = bool(res[0]), str(res[1])
+            else:
+                terminada, res_txt = (not d.get("batalla")), str(res)
+        except Exception:
+            d["batalla"] = None
+            terminada, res_txt = True, "Choque resuelto en el campo de batalla."
+
+        if not d.get("batalla") or terminada:
+            roster_fin = self.sincronizar_roster()
             fin_propios = self.juego.total_tropas()
-            bajas_tuyas = max(0, self.batalla_info["ini_propios"] - fin_propios)
+            info = self.batalla_info or {"nombre": "Enemigo", "ini_propios": fin_propios, "ini_enemigos": 5, "roster_ini": {}}
+            cirugia = self.juego.skill_efectiva("cirugia")
+            prob_herido = min(0.75, 0.30 + cirugia * 0.08)
+            muertos_lst, heridos_lst = [], []
+            her_roster = d.setdefault("heridos_roster", {})
+            for u, c_ini in info.get("roster_ini", {}).items():
+                dif_u = max(0, c_ini - roster_fin.get(u, 0))
+                if dif_u > 0:
+                    n_her = sum(1 for _ in range(dif_u) if random.random() < prob_herido)
+                    n_mue = dif_u - n_her
+                    if n_her > 0:
+                        her_roster[u] = her_roster.get(u, 0) + n_her
+                        heridos_lst.append(f"{u} x{n_her}")
+                    if n_mue > 0:
+                        muertos_lst.append(f"{u} x{n_mue}")
+            txt_mue = ", ".join(muertos_lst) if muertos_lst else "Ninguno"
+            txt_her = ", ".join(heridos_lst) if heridos_lst else "Ninguno"
             gano = (fin_propios > 0) and ("derrota" not in res_txt.lower()) and ("caes" not in res_txt.lower())
-            bajas_ene = self.batalla_info["ini_enemigos"] if gano else max(1, self.batalla_info["ini_enemigos"] // 2)
+            bajas_ene = info["ini_enemigos"] if gano else max(1, info["ini_enemigos"] // 2)
             estado = "¡VICTORIA EN BATALLA!" if gano else "DERROTA EN BATALLA"
             extra_botin = ""
             if gano:
                 pieza = random.choice(BOTIN_POSIBLE)
                 d.setdefault("mochila_equipo", {})[pieza] = d["mochila_equipo"].get(pieza, 0) + 1
                 extra_botin = f"\nBotín saqueado: +1 {pieza}"
-            parte = f"{estado} vs {self.batalla_info['nombre']}\nBajas tuyas: {bajas_tuyas} | Bajas enemigas: {bajas_ene}{extra_botin}\n{res_txt}"
-            self.mensaje = parte
-            self.anotar_registro(f"{estado} vs {self.batalla_info['nombre']} (Bajas: {bajas_tuyas} tuyas / {bajas_ene} enemigas).")
+            self.mensaje = f"{estado} vs {info['nombre']}\nMuertos: {txt_mue}\nHeridos: {txt_her}\nBajas enemigas: {bajas_ene}{extra_botin}\n{res_txt}"
+            self.anotar_registro(f"{estado} vs {info['nombre']} | Muertos: {txt_mue} | Heridos: {txt_her}")
             self.batalla_info = None
         else:
             self.mensaje = res_txt
         self.dibujar()
+
     def alternar_aldea(self):
         self.juego.datos["en_aldea"] = not self.juego.datos.get("en_aldea", False)
         destino = self.juego.lugar_actual()["aldea"] if self.juego.datos["en_aldea"] else self.juego.lugar_actual()["ciudad"]
