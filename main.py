@@ -179,20 +179,25 @@ class WarbandApp(App):
         self.raiz.add_widget(barra)
     def entrar_juego(self):
         programar_notificacion_diaria_19h()
-        if self.juego.cargar() and self.juego.datos.get("creado"):
-            self.mostrar_selector_partida()
-        else:
-            self.mostrar_creacion()
+        hay_partida = self.juego.cargar() and os.path.exists(self.juego.archivo_guardado)
+        self.mostrar_selector_partida(hay_partida)
 
-    def mostrar_selector_partida(self):
+    def mostrar_selector_partida(self, hay_partida=True):
         self.raiz.clear_widgets()
         d = self.juego.datos
         ciu = self.juego.lugar_actual()["ciudad"]
         box = BoxLayout(orientation="vertical", padding=22, spacing=12)
         box.add_widget(EscudoPortada(size_hint_y=0.32))
         box.add_widget(self.lbl("PUERTAS DE CALRADIA", (0.79, 0.63, 0.31, 1), 22, True, "center"))
-        box.add_widget(self.lbl(f"Partida guardada encontrada:\n{d.get('nombre', 'Héroe')} | Día {d.get('dia', 1)} | {ciu} | {d.get('denares', 0)} denares", (0.91, 0.86, 0.77, 1), 14, False, "center", caja=True))
+        if hay_partida:
+            info = f"Partida guardada encontrada:\n{d.get('nombre', 'Héroe')} | Día {d.get('dia', 1)} | {ciu} | {d.get('denares', 0)} denares"
+        else:
+            info = "Aún no tienes ninguna partida guardada en este dispositivo."
+        box.add_widget(self.lbl(info, (0.91, 0.86, 0.77, 1), 14, False, "center", caja=True))
         def continuar():
+            if not hay_partida:
+                self.mostrar_creacion()
+                return
             self.escena_actual = "ALDEA" if d.get("en_aldea") else "CIUDAD"
             self.mensaje = f"Partida cargada en {ciu}."
             self.dibujar()
@@ -200,7 +205,8 @@ class WarbandApp(App):
             self.juego = MundoWarband()
             self.juego.archivo_guardado = os.path.join(self.user_data_dir, "partida_calradia.json")
             self.mostrar_creacion()
-        box.add_widget(self.btn("CONTINUAR ÚLTIMA PARTIDA", (0.14, 0.25, 0.14, 1), continuar, 54))
+        if hay_partida:
+            box.add_widget(self.btn("CONTINUAR ÚLTIMA PARTIDA", (0.14, 0.25, 0.14, 1), continuar, 54))
         box.add_widget(self.btn("COMENZAR NUEVA AVENTURA", (0.28, 0.14, 0.10, 1), nueva, 54))
         self.raiz.add_widget(box)
 
@@ -232,11 +238,12 @@ class WarbandApp(App):
             c.add_widget(sp); spinners.append(sp)
         def ok():
             self.juego.aplicar_creacion(ent.text, spinners[0].text, spinners[1].text, spinners[2].text, spinners[3].text)
+            self.juego.datos["creado"] = True
+            self.juego.guardar()
             self.dibujar()
         c.add_widget(self.btn("COMENZAR AVENTURA EN CALRADIA", (0.14, 0.25, 0.14, 1), ok, 52))
         sc.add_widget(c)
         self.raiz.add_widget(sc)
-
     def dibujar(self):
         self.raiz.clear_widgets()
         d, lug = self.juego.datos, self.juego.lugar_actual()
@@ -284,6 +291,7 @@ class WarbandApp(App):
                 for idx, ciu in enumerate(d["mundo"]):
                     if ciu["faccion"] == self.reino_viaje:
                         c.add_widget(self.btn(f"Marcha a {ciu['ciudad']} (Aldea: {ciu['aldea']})", (0.14, 0.25, 0.14, 1), lambda i=idx: self.viajar_a(i), 44))
+
             elif self.subvista == "CASTILLO":
                 lord = LORES_POR_CIUDAD.get(lug["ciudad"], FACCIONES.get(lug["faccion"], {}).get("rey", "El Gobernador"))
                 dama = DAMAS_POR_CIUDAD.get(lug["ciudad"], "Lady Isolla")
