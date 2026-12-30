@@ -464,7 +464,10 @@ class WarbandApp(App):
                 if d.get("rango_politico") == f"Vasallo de {lug['faccion']}":
                     c.add_widget(self.btn("UNIRSE A CAMPAÑA DEL MARISCAL (+Fama y Botín)", (0.36, 0.12, 0.12, 1), self.campana_mariscal, 45))
                 c.add_widget(self.btn("ENTRAR A LA MAZMORRA (Rescatar Lores Prisioneros)", (0.18, 0.20, 0.28, 1), lambda: self.ir_subvista("MAZMORRA"), 45))
-                c.add_widget(self.btn("ASISTIR A FESTÍN REAL EN LA SALA (+Relación Lores)", (0.28, 0.20, 0.09, 1), self.asistir_festin_real, 45))
+                ult_fest = d.setdefault("ultimo_festin", {}).get(lug["ciudad"], -99)
+                rel_fac = self._asegurar_relaciones().get(lug["faccion"], 0)
+                if (d.get("renombre", 0) >= 150 or rel_fac >= 15) and (d["dia"] - ult_fest >= 15):
+                    c.add_widget(self.btn("ASISTIR A FESTÍN REAL EN LA SALA (Invitado | +Relación)", (0.28, 0.20, 0.09, 1), self.asistir_festin_real, 45))
                 if self._asegurar_relaciones().get(lug["faccion"], 0) <= -15:
                     c.add_widget(self.btn("INFILTRARSE DISFRAZADO DE PEREGRINO (Ciudad Enemiga)", (0.36, 0.10, 0.10, 1), self.infiltrarse_ciudad, 45))
                 ult_vis = d.setdefault("ultima_visita_dama", {}).get(dama, -99)
@@ -483,9 +486,20 @@ class WarbandApp(App):
                     c.add_widget(self.btn("ORGANIZAR BANQUETE REAL (300 den | +Relación Reinos)", (0.28, 0.20, 0.09, 1), self.organizar_banquete, 45))
                 c.add_widget(self.btn("SALIR A LA CIUDAD", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 45))
             elif self.subvista == "MAZMORRA":
-                c.add_widget(self.lbl(f"CALABOZOS DE {lug['ciudad'].upper()}\nUn noble cautivo aguarda tras los barrotes.", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
-                c.add_widget(self.btn("SOBORNAR AL CARCELERO Y LIBERAR LORD (200 den)", (0.14, 0.25, 0.14, 1), lambda: self.rescatar_lord_mazmorra(True), 45))
-                c.add_widget(self.btn("ASALTAR LA MAZMORRA CON TU GUARDIA (+Honor)", (0.36, 0.10, 0.10, 1), lambda: self.rescatar_lord_mazmorra(False), 45))
+                ult_res = d.setdefault("ultimo_rescate_maz", {}).get(lug["ciudad"], -99)
+                hay_preso = (d["dia"] - ult_res >= 10)
+                if hay_preso:
+                    lores_cautivos = ["Conde Grainwad", "Jarl Olaf", "Boyardo Vuldrat", "Conde Matheas", "Noyan Urumuda", "Emir Atis"]
+                    motivos = ["Capturado en escaramuza fronteriza", "Traicionado tras un asedio", "Emboscado mientras recaudaba impuestos", "Prisionero de guerra sin rescate pagado"]
+                    sem_m = sum(ord(ch) for ch in lug["ciudad"]) + (d["dia"] // 10)
+                    preso_nom = lores_cautivos[sem_m % len(lores_cautivos)]
+                    motivo_txt = motivos[sem_m % len(motivos)]
+                    c.add_widget(self.lbl(f"CALABOZOS DE {lug['ciudad'].upper()}\nPrisionero: {preso_nom} ({lug['faccion']})\nMotivo: {motivo_txt}.", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                    c.add_widget(self.btn(f"SOBORNAR CARCELERO Y LIBERAR A {preso_nom.upper()} (200 den)", (0.14, 0.25, 0.14, 1), lambda p=preso_nom: self.rescatar_lord_mazmorra(True, p), 45))
+                    c.add_widget(self.btn(f"ASALTAR CELDA Y RESCATAR A {preso_nom.upper()} (+Honor)", (0.36, 0.10, 0.10, 1), lambda p=preso_nom: self.rescatar_lord_mazmorra(False, p), 45))
+                else:
+                    faltan_m = 10 - (d["dia"] - ult_res)
+                    c.add_widget(self.lbl(f"CALABOZOS DE {lug['ciudad'].upper()}\nLas celdas están vacías por ahora (próximo traslado en {faltan_m} día(s)).", (0.75, 0.70, 0.62, 1), 13, True, caja=True))
                 c.add_widget(self.btn("VOLVER AL CASTILLO", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("CASTILLO"), 44))
             elif self.subvista == "BODA":
                 c.add_widget(self.lbl(f"¡BODA REAL CELEBRADA!\nTu unión con {d.get('conyuge', 'tu Dama')} resuena en toda Calradia (+15 Derecho a Gobernar y +30 Fama).", (0.95, 0.85, 0.45, 1), 13, True, caja=True))
@@ -799,7 +813,7 @@ class WarbandApp(App):
             elif "FLANQUEO" in str(k): ataque *= 1.30
 
             tot_ene = ene.get("inf", 0) + ene.get("arq", 0) + ene.get("cab", 0)
-            bajas_e = max(1, min(tot_ene, int(ataque // 4) + random.randint(1, 3)))
+            bajas_e = max(1, min(tot_ene, int(ataque // 7) + random.randint(0, 2)))
             for tipo_e in ("inf", "arq", "cab"):
                 if bajas_e <= 0: break
                 q = min(ene.get(tipo_e, 0), bajas_e)
@@ -807,8 +821,8 @@ class WarbandApp(App):
                 bajas_e -= q
 
             def_bonus = 0.65 if "MURO" in str(k) else (1.15 if "FLANQUEO" in str(k) else 1.0)
-            fuerza_e = (ene.get("inf", 0) * 1.5 + ene.get("arq", 0) * 1.8 + ene.get("cab", 0) * 2.4) * def_bonus
-            bajas_p = min(self.juego.total_tropas(), max(0, int(fuerza_e // 7)))
+            fuerza_e = (ene.get("inf", 0) * 2.1 + ene.get("arq", 0) * 2.5 + ene.get("cab", 0) * 3.2) * def_bonus
+            bajas_p = min(self.juego.total_tropas(), max(0, int(fuerza_e // 4) + random.randint(0, 1)))
             roster = d.setdefault("roster", {})
             for _ in range(bajas_p):
                 if not roster: break
@@ -1147,6 +1161,7 @@ class WarbandApp(App):
 
     def asistir_festin_real(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
+        d.setdefault("ultimo_festin", {})[lug["ciudad"]] = d["dia"]
         rels = self._asegurar_relaciones()
         rels[lug["faccion"]] += 4; d["renombre"] += 8; d["moral"] = min(100, d["moral"] + 4)
         self.mensaje = f"Asistes al Festín Real en {lug['ciudad']} (+4 Relación con {lug['faccion']}, +8 Fama)."
@@ -1295,8 +1310,11 @@ class WarbandApp(App):
         self.anotar_registro(f"Campaña del Mariscal de {lug['faccion']}.")
         self.dibujar()
 
-    def rescatar_lord_mazmorra(self, soborno):
+    def rescatar_lord_mazmorra(self, soborno, preso_nom="el Lord"):
         d, lug = self.juego.datos, self.juego.lugar_actual()
+        ult_res = d.setdefault("ultimo_rescate_maz", {}).get(lug["ciudad"], -99)
+        if d["dia"] - ult_res < 10:
+            self.mensaje = "Ya no quedan nobles cautivos en esta mazmorra."; self.dibujar(); return
         rels = self._asegurar_relaciones(); fac = lug["faccion"]
         if soborno:
             if d["denares"] < 200:
@@ -1304,9 +1322,10 @@ class WarbandApp(App):
             d["denares"] -= 200
         else:
             d["honor"] = d.get("honor", 0) + 5
-        rels[fac] += 25; d["renombre"] += 15
-        self.mensaje = f"¡Rescatas al Lord de las mazmorras de {lug['ciudad']}! +25 relación con {fac}."
-        self.anotar_registro(f"Rescatas a un Lord en {lug['ciudad']}.")
+        d.setdefault("ultimo_rescate_maz", {})[lug["ciudad"]] = d["dia"]
+        rels[fac] += 15; d["renombre"] += 12
+        self.mensaje = f"¡Rescatas a {preso_nom} de las mazmorras de {lug['ciudad']}! (+15 relación con {fac}, +12 Fama)."
+        self.anotar_registro(f"Rescatas a {preso_nom} en {lug['ciudad']}.")
         self.dibujar()
     def cortejar_dama(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
