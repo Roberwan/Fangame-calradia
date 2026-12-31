@@ -487,7 +487,8 @@ class WarbandApp(App):
                 c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))
                 for idx, ciu in enumerate(d["mundo"]):
                     if ciu["faccion"] == self.reino_viaje:
-                        c.add_widget(self.btn(f"Marcha a {ciu['ciudad']} ({ciu['aldea']})", (0.14, 0.25, 0.14, 1), lambda i=idx: self.viajar_a(i), 44))
+                        p_tag = " [PUERTO]" if ciu["ciudad"] in PUERTOS_CALRADIA else ""
+                        c.add_widget(self.btn(f"VIAJAR A {ciu['ciudad'].upper()}{p_tag} (Aldea: {ciu['aldea']})", (0.14, 0.25, 0.14, 1), lambda i=idx: self.viajar_a(i), 44))
 
             elif self.subvista == "FORTALEZAS":
                 conq_f, ald_conq = d.setdefault("fortalezas_jugador", []), d.setdefault("aldeas_conquistadas", [])
@@ -515,12 +516,20 @@ class WarbandApp(App):
                 ban_t = d.get("estandarte") or "Sin Estandarte"
                 con_t = d.get("contrato_mercenario") or "Ninguno"
                 c.add_widget(self.lbl(f"CAMPAMENTO DE {d['nombre'].upper()} | Dificultad: {d.get('dificultad', 'Normal')} | Estandarte: {ban_t} | Contrato: {con_t}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
-                if not d.get("estandarte"):
+                if not d.get("estandarte") and (d.get("renombre", 0) >= 100 or d.get("rango_politico") or d.get("contrato_mercenario")):
                     for est_b in ESTANDARTES_DB:
                         c.add_widget(self.btn(f"IZAR ESTANDARTE: {est_b}", (0.22, 0.16, 0.28, 1), lambda eb=est_b: self.elegir_estandarte(eb), 42))
                 for lib_n, (sk_l, bon_l, pr_l) in LIBROS_REFERENCIA.items():
                     if lib_n not in d.setdefault("libros_ref", []):
                         c.add_widget(self.btn(f"LIBRO: {lib_n} (+{bon_l} {sk_l.upper()} = {pr_l} den)", (0.14, 0.25, 0.14, 1), lambda ln=lib_n, sk=sk_l, bn=bon_l, pr=pr_l: self.comprar_libro_ref(ln, sk, bn, pr), 42))
+                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
+            elif self.subvista == "COMERCIO":
+                c.add_widget(self.lbl(f"BARRIO COMERCIAL DE {lug['ciudad'].upper()}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                c.add_widget(self.btn("MERCADO DE BIENES Y PROVISIONES", (0.14, 0.25, 0.14, 1), lambda: self.ir_subvista("MERCADO"), 45))
+                c.add_widget(self.btn("COMERCIANTE DE CABALLOS Y MONTURAS", (0.25, 0.18, 0.10, 1), lambda: self.ir_subvista("CABALLOS"), 45))
+                c.add_widget(self.btn("ARMERO Y HERRERO DE GUERRA", (0.22, 0.16, 0.14, 1), lambda: self.ir_subvista("ARMERO"), 45))
+                if lug["ciudad"] in PUERTOS_CALRADIA:
+                    c.add_widget(self.btn("MUELLE Y COMERCIO MARÍTIMO DE ULTRAMAR", (0.12, 0.24, 0.34, 1), lambda: self.ir_subvista("PUERTO"), 45))
                 c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
             elif self.subvista == "CASTILLO":
                 lord = LORES_POR_CIUDAD.get(lug["ciudad"], FACCIONES.get(lug["faccion"], {}).get("rey", "El Gobernador"))
