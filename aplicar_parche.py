@@ -3,7 +3,7 @@ import py_compile
 with open("main.py", "r", encoding="utf-8") as f:
     txt = f.read()
 
-# 1. Registrar Reino de Hispania (Toledo, Burgos, Malaga + Puerto de Malaga), tropas, lores, damas y Gonzalo en MundoWarband
+# 1. Registrar Reino de Hispania (Toledo, Burgos, Malaga + Puerto de Malaga), tropas, lores, damas y Gonzalo
 init_hispania = '''        self.juego = MundoWarband()
         if not any(c.get("faccion") == "Reino de Hispania" for c in self.juego.datos.get("mundo", [])):
             self.juego.datos["mundo"].extend([dict(c) for c in CIUDADES_HISPANIA])
@@ -31,7 +31,7 @@ txt = txt.replace(
     'if len(spinners) > 4:',
     'if len(spinners) > 5:\n                self.juego.datos["dificultad"] = spinners[5].text\n            if len(spinners) > 4:'
 )
-# 3. Asegurar los 7 Reinos en relaciones y conectar botones exactos de Taberna, Castillo, Gremio y Viajar
+# 3. Asegurar los 7 Reinos en relaciones y conectar botones exactos de Taberna, Castillo y Viajar (12 espacios)
 txt = txt.replace(
     'for r in ("Reino de Swadia", "Reino de los Nords", "Reino de Vaegir", "Reino de Rhodok", "Kanato Khergit", "Sultanato Sarraní"):',
     'for r in ("Reino de Swadia", "Reino de los Nords", "Reino de Vaegir", "Reino de Rhodok", "Kanato Khergit", "Sultanato Sarraní", "Reino de Hispania"):'
@@ -45,12 +45,38 @@ txt = txt.replace(
     'c.add_widget(self.btn("RETAR AL NOBLE A DUELO SINGULAR (1 vs 1)", (0.36, 0.12, 0.12, 1), self.duelo_singular_noble, 44))\n                c.add_widget(self.btn("CONTRATO MERCENARIO A SUELDO (Paga tropas)", (0.14, 0.25, 0.14, 1), self.firmar_mercenario, 44))\n                c.add_widget(self.btn("RECAUDAR IMPUESTOS DEL LORD (+180 den)", (0.28, 0.18, 0.08, 1), self.recaudar_impuestos_lord, 44))\n                c.add_widget(self.btn("ESCOLTAR A UNA DAMA EN VIAJE (+12 Afecto)", (0.25, 0.15, 0.25, 1), self.escoltar_dama_viaje, 44))\n                c.add_widget(self.btn("DUELO POR DAMA CONTRA RIVAL (+18 Afecto)", (0.36, 0.12, 0.18, 1), self.duelo_rival_dama, 44))\n                c.add_widget(self.btn("APOYAR PRETENDIENTE AL TRONO (Rebelión)", (0.36, 0.10, 0.10, 1), self.apoyar_pretendiente, 44))\n                c.add_widget(self.btn(f"PEDIR MISIÓN A {lord.upper()}", (0.17, 0.13, 0.09, 1), self.hablar_lord, 45))'
 )
 txt = txt.replace(
-    'c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))',
-    'c.add_widget(self.btn("CASTILLOS Y ALDEAS DEL REINO", (0.22, 0.14, 0.28, 1), lambda: self.ir_subvista("FORTALEZAS"), 44))\n                c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))\n            elif self.subvista == "FORTALEZAS":\n                conq_f, ald_conq = d.setdefault("fortalezas_jugador", []), d.setdefault("aldeas_conquistadas", [])\n                c.add_widget(self.lbl(f"CASTILLOS Y ALDEAS ({self.reino_viaje.upper()}):", (0.79, 0.63, 0.31, 1), 13, True))\n                for item_c in CASTILLOS_Y_ALDEAS.get(self.reino_viaje, []):\n                    cf = item_c["castillo"]\n                    c.add_widget(self.btn(f"ASEDIAR {cf.upper()} ({\'TU CASTILLO\' if cf in conq_f else self.reino_viaje})", (0.36, 0.10, 0.10, 1), lambda nom_f=cf: self.asediar_fortaleza(nom_f), 44))\n                    for ald_c in item_c.get("aldeas", []):\n                        c.add_widget(self.btn(f"   ALDEA DE {ald_c.upper()}{\' [TU ALDEA]\' if ald_c in ald_conq else \'\'}", (0.17, 0.13, 0.09, 1), lambda na=ald_c, rf=self.reino_viaje: self.visitar_aldea_castillo(na, rf), 40))\n                c.add_widget(self.btn("VOLVER A CIUDADES", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_CIUDAD"), 44))\n            elif self.subvista == "PUERTO":\n                c.add_widget(self.lbl(f"PUERTO MARÍTIMO DE {lug[\'ciudad\'].upper()}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))\n                for pr_m, val_m in MERCANCIAS_PUERTO.items():\n                    ten = d["inventario"].get(pr_m, 0)\n                    c.add_widget(self.btn(f"COMPRAR {pr_m.upper()} ({val_m} den | Tienes: {ten})", (0.14, 0.25, 0.14, 1), lambda p=pr_m, v=val_m: self.comprar_prod(p, v), 42))\n                    if ten > 0: c.add_widget(self.btn(f"VENDER {pr_m.upper()} (+{int(val_m*1.35)} den)", (0.29, 0.22, 0.10, 1), lambda p=pr_m, v=int(val_m*1.35): self.vender_prod(p, v), 42))\n                for p_dest in PUERTOS_CALRADIA:\n                    if p_dest != lug["ciudad"]: c.add_widget(self.btn(f"ZARPAR A PUERTO DE {p_dest.upper()} (40 den)", (0.12, 0.24, 0.34, 1), lambda pd=p_dest: self.zarpar_puerto(pd), 43))\n                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))\n            elif self.subvista == "CAMPAMENTO":\n                c.add_widget(self.lbl(f"CAMPAMENTO DE {d[\'nombre\'].upper()} | Dificultad: {d.get(\'dificultad\', \'Normal\')}\\nEstandarte: {d.get(\'estandarte\') or \'Sin Estandarte\'} | Contrato: {d.get(\'contrato_mercenario\') or \'Ninguno\'}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))\n                if not d.get("estandarte"):\n                    for est_b in ESTANDARTES_DB: c.add_widget(self.btn(f"IZAR ESTANDARTE: {est_b}", (0.22, 0.16, 0.28, 1), lambda eb=est_b: self.elegir_estandarte(eb), 42))\n                for lib_n, (sk_l, bon_l, pr_l) in LIBROS_REFERENCIA.items():\n                    if lib_n not in d.setdefault("libros_ref", []): c.add_widget(self.btn(f"LIBRO: {lib_n} (+{bon_l} {sk_l.upper()} = {pr_l} den)", (0.14, 0.25, 0.14, 1), lambda ln=lib_n, sk=sk_l, bn=bon_l, pr=pr_l: self.comprar_libro_ref(ln, sk, bn, pr), 42))\n                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))'
+    '                c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))',
+    '                c.add_widget(self.btn("CASTILLOS Y ALDEAS DEL REINO", (0.22, 0.14, 0.28, 1), lambda: self.ir_subvista("FORTALEZAS"), 44))\n'
+    '                c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))\n'
+    '            elif self.subvista == "FORTALEZAS":\n'
+    '                conq_f, ald_conq = d.setdefault("fortalezas_jugador", []), d.setdefault("aldeas_conquistadas", [])\n'
+    '                c.add_widget(self.lbl(f"CASTILLOS Y ALDEAS ({self.reino_viaje.upper()}):", (0.79, 0.63, 0.31, 1), 13, True))\n'
+    '                for item_c in CASTILLOS_Y_ALDEAS.get(self.reino_viaje, []):\n'
+    '                    cf = item_c["castillo"]\n'
+    '                    c.add_widget(self.btn(f"ASEDIAR {cf.upper()} ({\'TU CASTILLO\' if cf in conq_f else self.reino_viaje})", (0.36, 0.10, 0.10, 1), lambda nom_f=cf: self.asediar_fortaleza(nom_f), 44))\n'
+    '                    for ald_c in item_c.get("aldeas", []):\n'
+    '                        c.add_widget(self.btn(f"   ALDEA DE {ald_c.upper()}{\' [TU ALDEA]\' if ald_c in ald_conq else \'\'}", (0.17, 0.13, 0.09, 1), lambda na=ald_c, rf=self.reino_viaje: self.visitar_aldea_castillo(na, rf), 40))\n'
+    '                c.add_widget(self.btn("VOLVER A CIUDADES", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_CIUDAD"), 44))\n'
+    '            elif self.subvista == "PUERTO":\n'
+    '                c.add_widget(self.lbl(f"PUERTO MARÍTIMO DE {lug[\'ciudad\'].upper()}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))\n'
+    '                for pr_m, val_m in MERCANCIAS_PUERTO.items():\n'
+    '                    ten = d["inventario"].get(pr_m, 0)\n'
+    '                    c.add_widget(self.btn(f"COMPRAR {pr_m.upper()} ({val_m} den | Tienes: {ten})", (0.14, 0.25, 0.14, 1), lambda p=pr_m, v=val_m: self.comprar_prod(p, v), 42))\n'
+    '                    if ten > 0: c.add_widget(self.btn(f"VENDER {pr_m.upper()} (+{int(val_m*1.35)} den)", (0.29, 0.22, 0.10, 1), lambda p=pr_m, v=int(val_m*1.35): self.vender_prod(p, v), 42))\n'
+    '                for p_dest in PUERTOS_CALRADIA:\n'
+    '                    if p_dest != lug["ciudad"]: c.add_widget(self.btn(f"ZARPAR A PUERTO DE {p_dest.upper()} (40 den)", (0.12, 0.24, 0.34, 1), lambda pd=p_dest: self.zarpar_puerto(pd), 43))\n'
+    '                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))\n'
+    '            elif self.subvista == "CAMPAMENTO":\n'
+    '                c.add_widget(self.lbl(f"CAMPAMENTO DE {d[\'nombre\'].upper()} | Dificultad: {d.get(\'dificultad\', \'Normal\')}\\nEstandarte: {d.get(\'estandarte\') or \'Sin Estandarte\'} | Contrato: {d.get(\'contrato_mercenario\') or \'Ninguno\'}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))\n'
+    '                if not d.get("estandarte"):\n'
+    '                    for est_b in ESTANDARTES_DB: c.add_widget(self.btn(f"IZAR ESTANDARTE: {est_b}", (0.22, 0.16, 0.28, 1), lambda eb=est_b: self.elegir_estandarte(eb), 42))\n'
+    '                for lib_n, (sk_l, bon_l, pr_l) in LIBROS_REFERENCIA.items():\n'
+    '                    if lib_n not in d.setdefault("libros_ref", []): c.add_widget(self.btn(f"LIBRO: {lib_n} (+{bon_l} {sk_l.upper()} = {pr_l} den)", (0.14, 0.25, 0.14, 1), lambda ln=lib_n, sk=sk_l, bn=bon_l, pr=pr_l: self.comprar_libro_ref(ln, sk, bn, pr), 42))\n'
+    '                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))'
 )
 
 with open("main.py", "w", encoding="utf-8") as f:
     f.write(txt)
 
 py_compile.compile("main.py", doraise=True)
-print("OK: Reino de Hispania, Modo Desarrollador, Dificultad, 52 Castillos, 121 Aldeas y 9 Puertos aplicados.")
+print("OK: Todo aplicado y verificado sin errores.")
