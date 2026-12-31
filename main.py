@@ -132,6 +132,17 @@ class WarbandApp(App):
     def build(self):
         self.title = "Calradia"
         self.juego = MundoWarband()
+        if not any(c.get("faccion") == "Reino de Hispania" for c in self.juego.datos.get("mundo", [])):
+            self.juego.datos["mundo"].extend([dict(c) for c in CIUDADES_HISPANIA])
+        if "Málaga" not in PUERTOS_CALRADIA:
+            PUERTOS_CALRADIA.append("Málaga")
+        CASTILLOS_Y_ALDEAS["Reino de Hispania"] = CASTILLOS_HISPANIA
+        ARBOL_TROPAS.update(TROPAS_HISPANIA)
+        RECLUTA_POR_REINO["Reino de Hispania"] = "Aldeano (Hispania)"
+        LORES_POR_CIUDAD.update(LORES_HISPANIA)
+        DAMAS_POR_CIUDAD.update(DAMAS_HISPANIA)
+        if not any(cp.get("nombre") == "Gonzalo" for cp in COMPANEROS_DB):
+            COMPANEROS_DB.append(COMPANERO_GONZALO)
         os.makedirs(self.user_data_dir, exist_ok=True)
         self.ruta_guardado = os.path.join(self.user_data_dir, "partida_calradia.json")
         self.pestana = "MUNDO"
@@ -336,10 +347,22 @@ class WarbandApp(App):
             self.dibujar()
         def nueva():
             self.juego = MundoWarband()
+        if not any(c.get("faccion") == "Reino de Hispania" for c in self.juego.datos.get("mundo", [])):
+            self.juego.datos["mundo"].extend([dict(c) for c in CIUDADES_HISPANIA])
+        if "Málaga" not in PUERTOS_CALRADIA:
+            PUERTOS_CALRADIA.append("Málaga")
+        CASTILLOS_Y_ALDEAS["Reino de Hispania"] = CASTILLOS_HISPANIA
+        ARBOL_TROPAS.update(TROPAS_HISPANIA)
+        RECLUTA_POR_REINO["Reino de Hispania"] = "Aldeano (Hispania)"
+        LORES_POR_CIUDAD.update(LORES_HISPANIA)
+        DAMAS_POR_CIUDAD.update(DAMAS_HISPANIA)
+        if not any(cp.get("nombre") == "Gonzalo" for cp in COMPANEROS_DB):
+            COMPANEROS_DB.append(COMPANERO_GONZALO)
             self.mostrar_creacion()
         if hay_partida:
             box.add_widget(self.btn("CONTINUAR ÚLTIMA PARTIDA", (0.14, 0.25, 0.14, 1), continuar, 54))
         box.add_widget(self.btn("COMENZAR NUEVA AVENTURA", (0.28, 0.14, 0.10, 1), nueva, 54))
+        box.add_widget(self.btn("MODO DESARROLLADOR (9.000.000 den | 200 Tropas)", (0.28, 0.14, 0.32, 1), self.iniciar_dev, 50))
         self.raiz.add_widget(box)
 
     def mostrar_creacion(self):
@@ -364,7 +387,8 @@ class WarbandApp(App):
             ("2. Tu infancia transcurrió como:", CREACION_INFANCIA),
             ("3. De joven trabajaste como:", CREACION_JUVENTUD),
             ("4. Tu motivo para venir a Calradia:", CREACION_MOTIVO),
-            ("5. Reino donde desembarcas:", REINOS_INICIO)
+            ("5. Reino donde desembarcas:", REINOS_INICIO),
+            ("6. Dificultad de campaña:", {"Normal": {}, "Difícil": {}, "Extremo": {}})
         ]
         spinners = []
         for tit, dic in preguntas:
@@ -375,6 +399,8 @@ class WarbandApp(App):
             c.add_widget(sp); spinners.append(sp)
         def ok():
             self.juego.aplicar_creacion(ent.text, spinners[0].text, spinners[1].text, spinners[2].text, spinners[3].text)
+            if len(spinners) > 5:
+                self.juego.datos["dificultad"] = spinners[5].text
             if len(spinners) > 4:
                 reino_el = spinners[4].text
                 cands = [idx for idx, ciu in enumerate(self.juego.datos["mundo"]) if ciu["faccion"] == reino_el]
@@ -457,11 +483,45 @@ class WarbandApp(App):
                     c.add_widget(self.btn(f"{r}{suf}", (0.17, 0.13, 0.09, 1), lambda rk=r: self.elegir_reino_viaje(rk), 44))
             elif self.subvista == "VIAJAR_CIUDAD":
                 c.add_widget(self.lbl(f"MAPA DE CALRADIA - PASO 2 ({self.reino_viaje})", (0.79, 0.63, 0.31, 1), 13, True))
+                c.add_widget(self.btn("CASTILLOS Y ALDEAS DEL REINO", (0.22, 0.14, 0.28, 1), lambda: self.ir_subvista("FORTALEZAS"), 44))
                 c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))
                 for idx, ciu in enumerate(d["mundo"]):
                     if ciu["faccion"] == self.reino_viaje:
                         c.add_widget(self.btn(f"Marcha a {ciu['ciudad']} ({ciu['aldea']})", (0.14, 0.25, 0.14, 1), lambda i=idx: self.viajar_a(i), 44))
 
+            elif self.subvista == "FORTALEZAS":
+                conq_f, ald_conq = d.setdefault("fortalezas_jugador", []), d.setdefault("aldeas_conquistadas", [])
+                c.add_widget(self.lbl(f"CASTILLOS Y ALDEAS ({self.reino_viaje.upper()}):", (0.79, 0.63, 0.31, 1), 13, True))
+                for item_c in CASTILLOS_Y_ALDEAS.get(self.reino_viaje, []):
+                    cf = item_c["castillo"]
+                    dueno_c = "TU CASTILLO" if cf in conq_f else self.reino_viaje
+                    c.add_widget(self.btn(f"ASEDIAR {cf.upper()} ({dueno_c})", (0.36, 0.10, 0.10, 1), lambda nom_f=cf: self.asediar_fortaleza(nom_f), 44))
+                    for ald_c in item_c.get("aldeas", []):
+                        marca_a = " [TU ALDEA]" if ald_c in ald_conq else ""
+                        c.add_widget(self.btn(f"   ALDEA DE {ald_c.upper()}{marca_a}", (0.17, 0.13, 0.09, 1), lambda na=ald_c, rf=self.reino_viaje: self.visitar_aldea_castillo(na, rf), 40))
+                c.add_widget(self.btn("VOLVER A CIUDADES", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_CIUDAD"), 44))
+            elif self.subvista == "PUERTO":
+                c.add_widget(self.lbl(f"PUERTO MARÍTIMO DE {lug['ciudad'].upper()}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                for pr_m, val_m in MERCANCIAS_PUERTO.items():
+                    ten = d["inventario"].get(pr_m, 0)
+                    c.add_widget(self.btn(f"COMPRAR {pr_m.upper()} ({val_m} den | Tienes: {ten})", (0.14, 0.25, 0.14, 1), lambda p=pr_m, v=val_m: self.comprar_prod(p, v), 42))
+                    if ten > 0:
+                        c.add_widget(self.btn(f"VENDER {pr_m.upper()} (+{int(val_m*1.35)} den)", (0.29, 0.22, 0.10, 1), lambda p=pr_m, v=int(val_m*1.35): self.vender_prod(p, v), 42))
+                for p_dest in PUERTOS_CALRADIA:
+                    if p_dest != lug["ciudad"]:
+                        c.add_widget(self.btn(f"ZARPAR A PUERTO DE {p_dest.upper()} (40 den)", (0.12, 0.24, 0.34, 1), lambda pd=p_dest: self.zarpar_puerto(pd), 43))
+                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
+            elif self.subvista == "CAMPAMENTO":
+                ban_t = d.get("estandarte") or "Sin Estandarte"
+                con_t = d.get("contrato_mercenario") or "Ninguno"
+                c.add_widget(self.lbl(f"CAMPAMENTO DE {d['nombre'].upper()} | Dificultad: {d.get('dificultad', 'Normal')} | Estandarte: {ban_t} | Contrato: {con_t}", (0.79, 0.63, 0.31, 1), 13, True, caja=True))
+                if not d.get("estandarte"):
+                    for est_b in ESTANDARTES_DB:
+                        c.add_widget(self.btn(f"IZAR ESTANDARTE: {est_b}", (0.22, 0.16, 0.28, 1), lambda eb=est_b: self.elegir_estandarte(eb), 42))
+                for lib_n, (sk_l, bon_l, pr_l) in LIBROS_REFERENCIA.items():
+                    if lib_n not in d.setdefault("libros_ref", []):
+                        c.add_widget(self.btn(f"LIBRO: {lib_n} (+{bon_l} {sk_l.upper()} = {pr_l} den)", (0.14, 0.25, 0.14, 1), lambda ln=lib_n, sk=sk_l, bn=bon_l, pr=pr_l: self.comprar_libro_ref(ln, sk, bn, pr), 42))
+                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))
             elif self.subvista == "CASTILLO":
                 lord = LORES_POR_CIUDAD.get(lug["ciudad"], FACCIONES.get(lug["faccion"], {}).get("rey", "El Gobernador"))
                 dama = DAMAS_POR_CIUDAD.get(lug["ciudad"], "Lady Isolla")
@@ -726,7 +786,7 @@ class WarbandApp(App):
     def _asegurar_relaciones(self):
         d = self.juego.datos
         rels = d.setdefault("relaciones_facciones", {})
-        for r in ("Reino de Swadia", "Reino de los Nords", "Reino de Vaegir", "Reino de Rhodok", "Kanato Khergit", "Sultanato Sarraní"):
+        for r in ("Reino de Swadia", "Reino de los Nords", "Reino de Vaegir", "Reino de Rhodok", "Kanato Khergit", "Sultanato Sarraní", "Reino de Hispania"):
             rels.setdefault(r, 0)
         return rels
 
@@ -1428,7 +1488,7 @@ class WarbandApp(App):
         self.dibujar()
 
     def iniciar_dev(self):
-        self.juego = JuegoWarband()
+        self.juego = MundoWarband()
         if not any(c.get("faccion") == "Reino de Hispania" for c in self.juego.datos.get("mundo", [])):
             self.juego.datos["mundo"].extend([
                 {"ciudad": "Toledo", "aldea": "Illescas", "faccion": "Reino de Hispania", "barato": "Hierro", "caro": "Seda", "guarnicion": 26},
