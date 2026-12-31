@@ -31,7 +31,6 @@ txt = txt.replace(
     'if len(spinners) > 4:',
     'if len(spinners) > 5:\n                self.juego.datos["dificultad"] = spinners[5].text\n            if len(spinners) > 4:'
 )
-# 3. Asegurar los 7 Reinos en relaciones y conectar botones exactos de Taberna, Castillo y Viajar (12 espacios)
 txt = txt.replace(
     'for r in ("Reino de Swadia", "Reino de los Nords", "Reino de Vaegir", "Reino de Rhodok", "Kanato Khergit", "Sultanato Sarraní"):',
     'for r in ("Reino de Swadia", "Reino de los Nords", "Reino de Vaegir", "Reino de Rhodok", "Kanato Khergit", "Sultanato Sarraní", "Reino de Hispania"):'
@@ -47,8 +46,11 @@ txt = txt.replace(
 txt = txt.replace(
     '                c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))',
     '                c.add_widget(self.btn("CASTILLOS Y ALDEAS DEL REINO", (0.22, 0.14, 0.28, 1), lambda: self.ir_subvista("FORTALEZAS"), 44))\n'
-    '                c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))\n'
-    '            elif self.subvista == "FORTALEZAS":\n'
+    '                c.add_widget(self.btn("VOLVER A ELEGIR REINO", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("VIAJAR_REINO"), 44))'
+)
+txt = txt.replace(
+    '\n            elif self.subvista == "CASTILLO":',
+    '\n            elif self.subvista == "FORTALEZAS":\n'
     '                conq_f, ald_conq = d.setdefault("fortalezas_jugador", []), d.setdefault("aldeas_conquistadas", [])\n'
     '                c.add_widget(self.lbl(f"CASTILLOS Y ALDEAS ({self.reino_viaje.upper()}):", (0.79, 0.63, 0.31, 1), 13, True))\n'
     '                for item_c in CASTILLOS_Y_ALDEAS.get(self.reino_viaje, []):\n'
@@ -72,7 +74,8 @@ txt = txt.replace(
     '                    for est_b in ESTANDARTES_DB: c.add_widget(self.btn(f"IZAR ESTANDARTE: {est_b}", (0.22, 0.16, 0.28, 1), lambda eb=est_b: self.elegir_estandarte(eb), 42))\n'
     '                for lib_n, (sk_l, bon_l, pr_l) in LIBROS_REFERENCIA.items():\n'
     '                    if lib_n not in d.setdefault("libros_ref", []): c.add_widget(self.btn(f"LIBRO: {lib_n} (+{bon_l} {sk_l.upper()} = {pr_l} den)", (0.14, 0.25, 0.14, 1), lambda ln=lib_n, sk=sk_l, bn=bon_l, pr=pr_l: self.comprar_libro_ref(ln, sk, bn, pr), 42))\n'
-    '                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))'
+    '                c.add_widget(self.btn("VOLVER A LA PLAZA", (0.28, 0.10, 0.10, 1), lambda: self.ir_subvista("PRINCIPAL"), 44))\n'
+    '            elif self.subvista == "CASTILLO":'
 )
 
 with open("main.py", "w", encoding="utf-8") as f:
