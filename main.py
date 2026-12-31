@@ -18,6 +18,7 @@ from datos_calradia import CREACION_PADRE, CREACION_INFANCIA, CREACION_JUVENTUD,
 from motor_warband import MundoWarband, ENEMIGOS_BASE
 from notificaciones import programar_notificacion_diaria_19h
 from escenas_kivy import EscudoPortada, EscenaJuego, HojaPorton
+from mapa_completo_calradia import PUERTOS_CALRADIA, CASTILLOS_Y_ALDEAS, MERCANCIAS_PUERTO
 from arbol_tropas import ARBOL_TROPAS, RECLUTA_POR_REINO, EQUIPO_CATALOGO, BOTIN_POSIBLE, COMPANERO_MAYO, FICHAS_COMPANEROS
 RUTA_GUARDADO = "partida_calradia.json"
 
@@ -619,6 +620,8 @@ class WarbandApp(App):
                 c.add_widget(self.btn("GREMIO DE ARTESANOS (Empresas Productivas)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("GREMIO"), 45))
                 c.add_widget(self.btn(f"IR A {lug['aldea'].upper()} (Reclutar / Saquear)", (0.14, 0.25, 0.14, 1), self.alternar_aldea, 45))
                 c.add_widget(self.btn("POSADA: PASAR LA NOCHE EN LA CIUDAD (25 den | Renovar todo)", (0.15, 0.22, 0.32, 1), self.dormir_posada, 45))
+                if lug["ciudad"] in PUERTOS_CALRADIA:
+                    c.add_widget(self.btn("MUELLE Y PUERTO MARÍTIMO (Zarpar / Comercio Ultramar)", (0.12, 0.24, 0.34, 1), lambda: self.ir_subvista("PUERTO"), 45))
                 c.add_widget(self.btn("ENTRAR A LA TABERNA (Mercenarios / Héroes / Viajero)", (0.17, 0.13, 0.09, 1), lambda: self.ir_subvista("TABERNA"), 45))
                 c.add_widget(self.btn("ARMERO Y TRATANTE DE CABALLOS (Comprar / Vender Botín)", (0.22, 0.16, 0.10, 1), lambda: self.ir_subvista("ARMERO"), 45))
                 c.add_widget(self.btn(f"MERCADO DE BIENES ({lug['barato']} / {lug['caro']})", (0.28, 0.20, 0.09, 1), lambda: self.ir_subvista("MERCADO"), 45))
@@ -664,7 +667,7 @@ class WarbandApp(App):
             if d["companeros"]:
                 c.add_widget(self.btn(f"ENVIAR A {d['companeros'][0].upper()} A DIFUNDIR TU NOMBRE (+5 Derecho Gobernar)", (0.18, 0.20, 0.30, 1), self.enviar_companero_derecho, 44))
             if self.juego.total_tropas() > 1:
-                c.add_widget(self.btn("LICENCIAR 1 SOLDADO DEL EJÉRCITO (Reducir Paga/Comida)", (0.28, 0.10, 0.10, 1), self.licenciar_tropa, 44))
+                c.add_widget(self.btn("DESPEDIR / PRESCINDIR DE 1 SOLDADO DEL EJÉRCITO (Reducir Paga/Comida)", (0.28, 0.10, 0.10, 1), self.licenciar_tropa, 44))
             c.add_widget(self.lbl(f"COMPAÑEROS ({len(d['companeros'])}/17) - Toca para ver armas, habilidad o mejorar:", (0.79, 0.63, 0.31, 1), 13, True))
             for comp in d["companeros"]:
                 nv = d.setdefault("equipo_companeros", {}).get(comp, 0)
@@ -1097,6 +1100,90 @@ class WarbandApp(App):
             self.mensaje = f"¡Equipas {item} en {slot.upper()} (+{info['bono']} Combate)!"
             self.anotar_registro(f"Equipas {item} ({slot}).")
         self.dibujar()
+    def duelo_singular_noble(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        lord = LORES_POR_CIUDAD.get(lug["ciudad"], "el Señor del Castillo")
+        ult_d = d.setdefault("ultimo_duelo_noble", {}).get(lord, -99)
+        if d["dia"] - ult_d < 7:
+            self.mensaje = f"{lord} aún se recupera de vuestro último duelo (espera {7 - (d['dia'] - ult_d)} día(s))."
+            self.dibujar()
+            return
+        d["ultimo_duelo_noble"][lord] = d["dia"]
+        poder_j = d.get("stats", {}).get("fuerza", 5) * 2 + d.get("stats", {}).get("agilidad", 5) + self.bono_equipo_heroe()
+        poder_n = random.randint(14, 24)
+        if poder_j >= poder_n:
+            d["renombre"] += 22
+            d["honor"] = d.get("honor", 0) + 3
+            d["denares"] += 150
+            self.mensaje = f"¡VENCES A {lord.upper()} EN DUELO SINGULAR! (+22 Fama, +3 Honor y +150 denares de apuesta)."
+            self.anotar_registro(f"Vences a {lord} en duelo singular (+22 Fama).")
+        else:
+            d["renombre"] = max(0, d.get("renombre", 0) - 5)
+            self.mensaje = f"{lord} te desarma en el duelo singular. Ganas experiencia en combate (-5 Fama)."
+            self.anotar_registro(f"Derrotado en duelo singular por {lord}.")
+        self.dibujar()
+
+    def guarnicionar_aldea_propia(self):
+        d, lug = self.juego.datos, self.juego.lugar_actual()
+        if self.juego.total_tropas() <= 5:
+            self.mensaje = "Necesitas más de 5 soldados en tu ejército para dejar guarnición."
+            self.dibujar()
+            return
+        r = d.setdefault("roster", {})
+        faltan = 5
+        for k in list(r.keys()):
+            if faltan <= 0:
+                break
+            q = min(r[k], faltan)
+            r[k] -= q
+            faltan -= q
+            if r[k] <= 0:
+                del r[k]
+        self.recalcular_tropas_desde_roster()
+        guarn_a = d.setdefault("guarnicion_aldeas", {})
+        guarn_a[lug["aldea"]] = guarn_a.get(lug["aldea"], 0) + 5
+        self.mensaje = f"Dejas +5 soldados de guarnición en {lug['aldea']} (Total: {guarn_a[lug['aldea']]})."
+        self.anotar_registro(f"Guarnicionas {lug['aldea']} (+5 tropas).")
+        self.dibujar()
+
+    def zarpar_puerto(self, ciudad_dest):
+        d = self.juego.datos
+        if d["denares"] < 40:
+            self.mensaje = "Necesitas 40 denares para pagar el pasaje marítimo."
+            self.dibujar()
+            return
+        for idx, ciu in enumerate(d["mundo"]):
+            if ciu["ciudad"] == ciudad_dest:
+                d["denares"] -= 40
+                d["ciudad_id"] = idx
+                d["en_aldea"] = False
+                self.subvista = "PRINCIPAL"
+                self.mensaje = f"Desembarcas en el puerto de {ciudad_dest} tras una rápida travesía marítima (-40 den)."
+                self.anotar_registro(f"Zarpas hacia el puerto de {ciudad_dest}.")
+                self.dibujar()
+                return
+
+    def visitar_aldea_castillo(self, nom_aldea, reino_fac):
+        d = self.juego.datos
+        saq_dic = d.setdefault("aldeas_saqueadas", {})
+        if d["dia"] - saq_dic.get(nom_aldea, -99) < 12:
+            self.mensaje = f"La aldea de {nom_aldea} está saqueada e inaccesible."
+            self.dibujar()
+            return
+        d["mundo"].append({
+            "ciudad": nom_aldea,
+            "aldea": nom_aldea,
+            "faccion": reino_fac,
+            "barato": "Grano",
+            "caro": "Hierro",
+            "guarnicion": 8
+        })
+        d["ciudad_id"] = len(d["mundo"]) - 1
+        d["en_aldea"] = True
+        self.subvista = "PRINCIPAL"
+        self.mensaje = f"Llegas a la aldea rural de {nom_aldea} ({reino_fac})."
+        self.dibujar()
+
     def saquear_aldea(self):
         d, lug = self.juego.datos, self.juego.lugar_actual()
         rels = self._asegurar_relaciones()
