@@ -10,7 +10,7 @@ from kivy.uix.spinner import Spinner, SpinnerOption
 from kivy.graphics import Color, Rectangle, Line
 from kivy.core.window import Window
 from kivy.animation import Animation
-from kivy.clock import Clock 
+from kivy.clock import Clock
 
 Window.clearcolor = (0.07, 0.055, 0.04, 1)
 
